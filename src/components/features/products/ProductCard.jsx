@@ -1,0 +1,152 @@
+import React, { useState, useEffect } from 'react';
+import { FaStar, FaStarHalfAlt, FaHeart, FaShoppingCart, FaCheck } from 'react-icons/fa';
+import { Storage } from '../../../utils/storage';
+
+const ProductCard = ({
+  product, 
+  onAddToCart, 
+  onAddToWishlist,
+  onProductSelectForSetup,
+  onRemoveFromCart,
+  onRemoveFromWishlist,
+  isAdmin = false
+}) => {
+  const [isWishlisted, setIsWishlisted] = useState(false);
+  const [isInCartState, setIsInCartState] = useState(false);
+
+  // Check initial states from storage
+  useEffect(() => {
+    const wishlist = Storage.getWishlist();
+    const cart = Storage.getCart();
+    
+    setIsWishlisted(wishlist.some(item => item.id === product.id));
+    setIsInCartState(cart.some(item => item.id === product.id));
+  }, [product.id]);
+
+  const renderStars = (rating) => {
+    const stars = [];
+    const fullStars = Math.floor(rating);
+    const hasHalfStar = rating % 1 >= 0.5;
+    
+    for (let i = 0; i < fullStars; i++) {
+      stars.push(<FaStar key={i} className="text-yellow-400" />);
+    }
+    
+    if (hasHalfStar) {
+      stars.push(<FaStarHalfAlt key="half" className="text-yellow-400" />);
+    }
+    
+    const emptyStars = 5 - stars.length;
+    for (let i = 0; i < emptyStars; i++) {
+      stars.push(<FaStar key={`empty-${i}`} className="text-gray-400" />);
+    }
+    
+    return stars;
+  };
+
+  const handleWishlistClick = (e) => {
+    e.stopPropagation();
+    if (isWishlisted && onRemoveFromWishlist) {
+      onRemoveFromWishlist(product.id);
+    } else if (onAddToWishlist) {
+      onAddToWishlist(product);
+    }
+    setIsWishlisted(!isWishlisted);
+  };
+
+  const handleCartClick = (e) => {
+    e.stopPropagation();
+    if (isInCartState && onRemoveFromCart) {
+      onRemoveFromCart(product.id);
+    } else if (onAddToCart) {
+      onAddToCart(product);
+    }
+    setIsInCartState(!isInCartState);
+  };
+
+  return (
+    <div 
+      className="bg-gray-800/50 backdrop-blur-sm rounded-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 relative group border border-gray-700/30 cursor-pointer"
+      onClick={() => onProductSelectForSetup && onProductSelectForSetup(product)}
+    >
+      {/* Outer Glow Effect on Hover - pointer-events-none ensures clicks go to children */}
+      <div className="absolute -inset-0.5 bg-gradient-to-r from-orange-500/30 to-pink-500/30 rounded-xl blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+      
+      {/* Container with overflow-hidden to clip internal content like image */}
+      <div className="relative rounded-xl overflow-hidden h-full">
+      
+      {/* Product Image */}
+      <div className="relative h-56 overflow-hidden">
+        <img 
+          src={product.image} 
+          alt={product.name}
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+        />
+        
+        {/* Wishlist Badge - Hide if Admin */}
+        {!isAdmin && (
+          <button 
+            onClick={handleWishlistClick}
+            className={`absolute top-3 right-3 w-10 h-10 rounded-full flex items-center justify-center z-10 transition-all ${isWishlisted ? 'bg-red-500 text-white' : 'bg-gray-900/80 text-gray-300 hover:bg-red-500 hover:text-white'}`}
+          >
+            <FaHeart className={isWishlisted ? 'text-white' : ''} />
+          </button>
+        )}
+      </div>
+      
+      {/* Product Info */}
+      <div className="p-4">
+        <div className="flex justify-between items-start mb-2">
+          <h3 className="text-lg font-semibold text-white line-clamp-1">{product.name}</h3>
+          <span className="text-sm text-gray-400 bg-gray-700 px-2 py-1 rounded">{product.category}</span>
+        </div>
+        
+        <div className="flex items-center gap-1 mb-3">
+          {renderStars(product.rating || 0)}
+          <span className="text-gray-400 text-sm ml-2">({product.ratingCount || 0})</span>
+        </div>
+        
+        <p className="text-orange-400 text-xl font-bold mb-3">Rs. {(product.price || 0).toLocaleString()}/-</p>
+        
+        <p className="text-gray-300 text-sm mb-4 line-clamp-2">{product.description || ''}</p>
+        
+        {/* Cart Button - Hide if Admin */}
+        {!isAdmin && (
+          <div className="flex gap-2">
+            <button 
+              onClick={handleCartClick}
+              className={`flex-grow py-2.5 rounded-lg font-medium transition-all duration-300 flex items-center justify-center gap-2 ${isInCartState ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white' : 'bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105'}`}
+            >
+              {isInCartState ? (
+                <>
+                  <FaCheck />
+                  In Cart
+                </>
+              ) : (
+                <>
+                  <FaShoppingCart />
+                  Add to Cart
+                </>
+              )}
+            </button>
+          </div>
+        )}
+        
+        {/* Tags */}
+        <div className="mt-3 flex flex-wrap gap-1">
+          {(product.tags || []).map(tag => (
+            <span 
+              key={tag} 
+              className="px-2 py-1 bg-gray-700/50 text-gray-300 text-xs rounded"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      </div>
+      </div> {/* End inner wrapper */}
+    </div>
+  );
+};
+
+export default ProductCard;
