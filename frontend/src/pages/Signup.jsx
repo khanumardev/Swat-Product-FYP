@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { FaUser, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaGoogle, FaFacebookF, FaArrowLeft, FaCheck } from 'react-icons/fa';
 import RevealSection from '../components/ui/RevealSection';
+import { useAuth } from '../context/AuthContext';
 
 const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
+  const { register } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
@@ -90,42 +92,35 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
     }
 
     setIsLoading(true);
+    try {
+      await register(formData.name, formData.email, formData.password);
 
-    // Simulate API call with 1.5s delay
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    // Mock successful signup
-    if (formData.name === "Umar Khan" && formData.email === "khanumarkhan@gmail.com" && formData.password === "barabandai") {
-      alert(`Account created successfully for ${formData.name}!`);
+      if (onSignupSuccess) {
+        onSignupSuccess();
+      }
       if (onNavigateToLogin) {
         onNavigateToLogin();
       }
-    } else {
-      alert("Account created successfully!");
-      if (onNavigateToLogin) {
-        onNavigateToLogin();
-      }
+
+      // Reset form
+      setFormData({
+        name: '',
+        email: '',
+        password: '',
+        confirmPassword: ''
+      });
+      setAgreeTerms(false);
+    } catch (e) {
+      setError(e?.message || 'Signup failed. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
-     
-    if (onSignupSuccess) {
-    onSignupSuccess();
-  }
-    setIsLoading(false);
-    
-    // Reset form
-    setFormData({
-      name: '',
-      email: '',
-      password: '',
-      confirmPassword: ''
-    });
-    setAgreeTerms(false);
   };
 
   // Social signup handlers
   const handleGoogleSignup = (e) => {
     e.preventDefault();
-    alert('Google sign up coming soon!');
+    alert('Please use Google login on the Login page.');
   };
 
   const handleFacebookSignup = (e) => {

@@ -78,10 +78,17 @@ const ProductCard = ({
       {/* Product Image */}
       <div className="relative h-56 overflow-hidden">
         <img 
-          src={product.image} 
+          src={product.image || product.image_url || 'https://via.placeholder.com/600x600?text=Product'} 
           alt={product.name}
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
         />
+
+        {/* Featured Badge */}
+        {!!(product.featured ?? product.isFeatured) && (
+          <div className="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg">
+            Featured
+          </div>
+        )}
         
         {/* Wishlist Badge - Hide if Admin */}
         {!isAdmin && (

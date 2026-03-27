@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaGoogle, FaFacebookF, FaArrowRight } from 'react-icons/fa';
 import RevealSection from '../components/ui/RevealSection';
+import { useAuth } from '../context/AuthContext';
 
 const Login = ({ onNavigateToSignup, onLoginSuccess }) => {
+  const { login, googleLogin } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -85,9 +87,6 @@ const Login = ({ onNavigateToSignup, onLoginSuccess }) => {
       return;
     }
 
-    // Simulate API call with 1.5s delay
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
     // Handle "Remember Me" functionality
     if (rememberMe) {
       localStorage.setItem('rememberMe', 'true');
@@ -103,21 +102,33 @@ const Login = ({ onNavigateToSignup, onLoginSuccess }) => {
       if (onLoginSuccess) {
         onLoginSuccess(true); // Pass isAdmin = true
       }
-    } else if (formData.email === "Umarkhan@gmail.com" && formData.password === "barabandai") {
-      // User login
-      if (onLoginSuccess) {
-        onLoginSuccess(false); // Pass isAdmin = false
-      }
     } else {
-      alert("Invalid Email or Password");
-      setIsLoading(false);
+      try {
+        await login(formData.email, formData.password);
+        if (onLoginSuccess) {
+          onLoginSuccess(false); // Pass isAdmin = false
+        }
+      } catch (e) {
+        alert(e?.message || "Invalid Email or Password");
+        setIsLoading(false);
+        return;
+      }
     }
+    setIsLoading(false);
   };
 
   // Social login handlers
   const handleGoogleLogin = (e) => {
     e.preventDefault();
-    alert('Google login coming soon!');
+    setIsLoading(true);
+    googleLogin("mock_google_token_for_testing")
+      .then(() => {
+        if (onLoginSuccess) onLoginSuccess(false);
+      })
+      .catch((e) => {
+        alert(e?.message || "Google login failed");
+      })
+      .finally(() => setIsLoading(false));
   };
 
   const handleFacebookLogin = (e) => {

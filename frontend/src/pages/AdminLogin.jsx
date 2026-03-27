@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { FaUserShield, FaLock, FaEye, FaEyeSlash, FaArrowRight } from 'react-icons/fa';
 import RevealSection from '../components/ui/RevealSection';
+import { useAuth } from '../context/AuthContext';
+import { Storage } from '../utils/storage';
 
 const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
+  const { login, user } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
-    username: 'admin',
-    password: 'BandaiAdmin2003'
+    username: 'admin@example.com',
+    password: 'admin123'
   });
   const [errors, setErrors] = useState({
     username: '',
@@ -52,17 +55,25 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
       return;
     }
 
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    // Admin login
-    if ((formData.username === "admin@gmail.com" || formData.username === "admin") && formData.password === "BandaiAdmin2003") {
-      if (onLoginSuccess) {
-        onLoginSuccess(true); // Pass isAdmin = true
+    try {
+      await login(formData.username, formData.password);
+      // user may not be updated synchronously; check via localStorage auth flag + admin flag from token hydration
+      const isAdmin = (user && user.is_admin) || false;
+      if (!isAdmin) {
+        // If not admin, block access.
+        Storage.setAdmin(false);
+        alert("This account is not an admin.");
+        setIsLoading(false);
+        return;
       }
-    } else {
-      alert("Invalid Admin Username or Password");
+      Storage.setAdmin(true);
+      if (onLoginSuccess) onLoginSuccess(true);
+    } catch (e) {
+      alert(e?.message || "Invalid Admin Username or Password");
       setIsLoading(false);
+      return;
     }
+    setIsLoading(false);
   };
 
   return (
