@@ -32,7 +32,7 @@ const Home = ({
   cartCount,
   wishlistCount
 }) => {
-  const { products } = useProducts();
+  const { products, featuredProducts, isLoading, error } = useProducts();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
   const [activeUseCase, setActiveUseCase] = useState(null);
@@ -177,6 +177,19 @@ const Home = ({
       <RevealSection className="py-16 stagger-6">
         <section id="our-products">
           <div className="container mx-auto px-4">
+            {isLoading && (
+              <div className="py-12 flex items-center justify-center">
+                <div className="text-center">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto mb-4"></div>
+                  <p className="text-gray-400">Loading products...</p>
+                </div>
+              </div>
+            )}
+            {!isLoading && error && (
+              <div className="mb-6 p-4 bg-red-900/20 border border-red-700/40 rounded-xl">
+                <p className="text-red-300">{error}</p>
+              </div>
+            )}
             <ProductGrid 
               products={filteredProducts}
               activeCategory={activeCategory}
@@ -207,7 +220,7 @@ const Home = ({
               <p className="text-gray-400 text-lg">Handpicked just for you</p>
             </div>
             <FeaturedProducts 
-              products={products.filter(p => p.rating >= 4.5).slice(0, 4)}
+              products={(featuredProducts || []).slice(0, 4)}
               onAddToCart={onAddToCart}
               onAddToWishlist={onAddToWishlist}
               onProductSelectForSetup={onNavigateToProductDetails}

@@ -8,9 +8,10 @@ import CompleteYourSetup from '../components/features/admin/CompleteYourSetup';
 import FeaturedProducts from '../components/features/products/FeaturedProducts';
 import RevealSection from '../components/ui/RevealSection';
 import { useProducts } from '../context/ProductContext';
+import AdminRoute from '../components/features/admin/AdminRoute';
 
 const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
-  const { products } = useProducts();
+  const { products, isLoading, error } = useProducts();
   const [activeView, setActiveView] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -45,7 +46,8 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900 text-white overflow-hidden">
+    <AdminRoute onUnauthorized={onNavigateToHome}>
+      <div className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900 text-white overflow-hidden">
       {/* Animated Background Elements */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-gradient-to-r from-orange-500/5 to-pink-500/5 rounded-full blur-3xl animate-pulse"></div>
@@ -130,6 +132,19 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
         {/* Main Content Area */}
         <div className="flex-1 p-6 lg:p-8">
           <RevealSection className="max-w-7xl mx-auto">
+            {isLoading && (
+              <div className="py-12 flex items-center justify-center">
+                <div className="text-center">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto mb-4"></div>
+                  <p className="text-gray-400">Loading products...</p>
+                </div>
+              </div>
+            )}
+            {!isLoading && error && (
+              <div className="mb-6 p-4 bg-red-900/20 border border-red-700/40 rounded-xl">
+                <p className="text-red-300">{error}</p>
+              </div>
+            )}
             {renderView()}
           </RevealSection>
         </div>
@@ -137,7 +152,8 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
 
       {/* Footer */}
       <Footer />
-    </div>
+      </div>
+    </AdminRoute>
   );
 };
 
