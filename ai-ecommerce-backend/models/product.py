@@ -14,6 +14,8 @@ class Product(db.Model):
     description = db.Column(db.Text, nullable=True)
     price = db.Column(db.Float, nullable=False)
     category = db.Column(db.String(120), nullable=False)
+    # Comma-separated purposes (e.g. "Office Work, Student") for Shop by Purpose filtering
+    purpose = db.Column(db.String(100), nullable=True)
     image_url = db.Column(db.String(500), nullable=True)
     stock = db.Column(db.Integer, default=0)
     featured = db.Column(db.Boolean, default=False)
@@ -27,6 +29,7 @@ class Product(db.Model):
             "description": self.description,
             "price": self.price,
             "category": self.category,
+            "purpose": self.purpose,
             "image_url": self.image_url,
             "stock": self.stock,
             "featured": self.featured,

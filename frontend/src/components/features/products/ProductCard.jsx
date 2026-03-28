@@ -1,26 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { FaStar, FaStarHalfAlt, FaHeart, FaShoppingCart, FaCheck } from 'react-icons/fa';
 import { Storage } from '../../../utils/storage';
+import { useCart } from '../../../context/CartContext';
 
 const ProductCard = ({
   product, 
   onAddToCart, 
   onAddToWishlist,
   onProductSelectForSetup,
-  onRemoveFromCart,
   onRemoveFromWishlist,
   isAdmin = false
 }) => {
+  const { addToCart, addingProductId, lastAddedProductId, lineForProductId } = useCart();
   const [isWishlisted, setIsWishlisted] = useState(false);
-  const [isInCartState, setIsInCartState] = useState(false);
 
-  // Check initial states from storage
+  const line = lineForProductId(product.id);
+  const isInCartState = !!line;
+
   useEffect(() => {
     const wishlist = Storage.getWishlist();
-    const cart = Storage.getCart();
-    
     setIsWishlisted(wishlist.some(item => item.id === product.id));
-    setIsInCartState(cart.some(item => item.id === product.id));
   }, [product.id]);
 
   const renderStars = (rating) => {
@@ -54,15 +53,21 @@ const ProductCard = ({
     setIsWishlisted(!isWishlisted);
   };
 
-  const handleCartClick = (e) => {
+  const handleCartClick = async (e) => {
     e.stopPropagation();
-    if (isInCartState && onRemoveFromCart) {
-      onRemoveFromCart(product.id);
-    } else if (onAddToCart) {
+    if (onAddToCart) {
       onAddToCart(product);
+      return;
     }
-    setIsInCartState(!isInCartState);
+    try {
+      await addToCart(product.id, 1);
+    } catch (err) {
+      alert(err?.message || 'Could not add to cart.');
+    }
   };
+
+  const adding = addingProductId === product.id;
+  const justAdded = lastAddedProductId === product.id;
 
   return (
     <div 
@@ -121,10 +126,22 @@ const ProductCard = ({
         {!isAdmin && (
           <div className="flex gap-2">
             <button 
+              type="button"
               onClick={handleCartClick}
-              className={`flex-grow py-2.5 rounded-lg font-medium transition-all duration-300 flex items-center justify-center gap-2 ${isInCartState ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white' : 'bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105'}`}
+              disabled={adding}
+              className={`flex-grow py-2.5 rounded-lg font-medium transition-all duration-300 flex items-center justify-center gap-2 ${adding ? 'opacity-80 cursor-wait' : ''} ${justAdded || isInCartState ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white' : 'bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105'}`}
             >
-              {isInCartState ? (
+              {adding ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                  Adding...
+                </>
+              ) : justAdded ? (
+                <>
+                  <FaCheck />
+                  Added!
+                </>
+              ) : isInCartState ? (
                 <>
                   <FaCheck />
                   In Cart

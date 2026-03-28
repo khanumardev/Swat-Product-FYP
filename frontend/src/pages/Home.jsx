@@ -23,16 +23,13 @@ const Home = ({
   onNavigateToCart,
   onNavigateToAbout,
   onNavigateToProductDetails,
-  cart,
   wishlist,
-  onAddToCart,
   onAddToWishlist,
-  onRemoveFromCart,
   onRemoveFromWishlist,
   cartCount,
   wishlistCount
 }) => {
-  const { products, featuredProducts, isLoading, error } = useProducts();
+  const { products, featuredProducts, isLoading, error, fetchProducts } = useProducts();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
   const [activeUseCase, setActiveUseCase] = useState(null);
@@ -42,6 +39,16 @@ const Home = ({
   // Use products from ProductContext
   const categories = CATEGORIES;
   const useCases = USE_CASES;
+
+  // Server-side category + purpose filters (combined with GET /api/products)
+  useEffect(() => {
+    const categoryFilter = selectedCarouselCategory || activeCategory;
+    const cat = categoryFilter === 'all' ? undefined : categoryFilter;
+    const purposeLabel = activeUseCase
+      ? useCases.find((u) => u.id === activeUseCase)?.label
+      : undefined;
+    fetchProducts({ category: cat, purpose: purposeLabel });
+  }, [activeCategory, selectedCarouselCategory, activeUseCase, fetchProducts, useCases]);
 
   // Mount animation
   useEffect(() => {
@@ -53,6 +60,10 @@ const Home = ({
   };
 
   const handleUseCaseClick = (useCaseId) => {
+    if (useCaseId === null || useCaseId === undefined) {
+      setActiveUseCase(null);
+      return;
+    }
     if (activeUseCase === useCaseId) {
       setActiveUseCase(null);
     } else {
@@ -70,25 +81,17 @@ const Home = ({
     }
   };
 
-  // Filter products based on search, category, and use case
+  // Client-side search only (category + purpose come from API)
   const getFilteredProducts = () => {
     return products.filter(product => {
-      // Search filter
       const matchesSearch = searchTerm === '' || 
         product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (product.description || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         product.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.brand.toLowerCase().includes(searchTerm.toLowerCase());
+        (product.brand || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (product.purpose || '').toLowerCase().includes(searchTerm.toLowerCase());
       
-      // Category filter (from both filter buttons and carousel)
-      const categoryFilter = selectedCarouselCategory || activeCategory;
-      const matchesCategory = categoryFilter === 'all' || 
-        product.category.toLowerCase() === categoryFilter.toLowerCase();
-      
-      // Use case filter
-      const matchesUseCase = !activeUseCase || product.tags.includes(activeUseCase);
-      
-      return matchesSearch && matchesCategory && matchesUseCase;
+      return matchesSearch;
     });
   };
 
@@ -134,7 +137,6 @@ const Home = ({
         <section>
           <AIRecommendations 
             products={(products || []).filter(p => p.rating >= 4).sort(() => 0.5 - Math.random()).slice(0, 4)}
-            onAddToCart={onAddToCart}
             onAddToWishlist={onAddToWishlist}
             onProductSelectForSetup={onNavigateToProductDetails}
           />
@@ -194,12 +196,9 @@ const Home = ({
               products={filteredProducts}
               activeCategory={activeCategory}
               onCategoryChange={setActiveCategory}
-              onAddToCart={onAddToCart}
               onAddToWishlist={onAddToWishlist}
               onProductSelectForSetup={onNavigateToProductDetails}
-              cartItems={cart}
               wishlistItems={wishlist}
-              onRemoveFromCart={onRemoveFromCart}
               onRemoveFromWishlist={onRemoveFromWishlist}
               onUpdateCartQuantity={() => {}}
             />
@@ -221,10 +220,8 @@ const Home = ({
             </div>
             <FeaturedProducts 
               products={(featuredProducts || []).slice(0, 4)}
-              onAddToCart={onAddToCart}
               onAddToWishlist={onAddToWishlist}
               onProductSelectForSetup={onNavigateToProductDetails}
-              cartItems={cart}
               wishlistItems={wishlist}
             />
           </div>
