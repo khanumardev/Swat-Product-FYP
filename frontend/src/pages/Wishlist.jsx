@@ -3,6 +3,7 @@ import { FaArrowLeft, FaHeart, FaShoppingCart, FaTimes } from 'react-icons/fa';
 import Header from '../components/layout/Header';
 import RevealSection from '../components/ui/RevealSection';
 import { Storage } from '../utils/storage';
+import { useCart } from '../context/CartContext';
 
 const Wishlist = ({ 
   onNavigateToHome,
@@ -12,6 +13,7 @@ const Wishlist = ({
   onNavigateToAbout,
   onLogout
 }) => {
+  const { addToCart, totalItemCount } = useCart();
   const [wishlist, setWishlist] = useState([]);
   const [notification, setNotification] = useState(null);
 
@@ -36,42 +38,18 @@ const Wishlist = ({
     Storage.setWishlist(updatedWishlist);
   };
 
-  const moveToCart = (item) => {
-    // Get current cart
-    const currentCart = Storage.getCart();
-    
-    // Check if item already in cart
-    const existingItem = currentCart.find(cartItem => cartItem.id === item.id);
-    
-    if (existingItem) {
-      // If item already in cart, increment quantity
-      const updatedCart = currentCart.map(cartItem =>
-        cartItem.id === item.id
-          ? { ...cartItem, quantity: cartItem.quantity + 1 }
-          : cartItem
-      );
-      Storage.setCart(updatedCart);
-      setNotification(`${item.name} quantity updated in cart!`);
-    } else {
-      // Add new item to cart with quantity 1
-      const updatedCart = [...currentCart, { ...item, quantity: 1 }];
-      Storage.setCart(updatedCart);
+  const moveToCart = async (item) => {
+    try {
+      await addToCart(item.id, 1);
+      const updatedWishlist = wishlist.filter(wishlistItem => wishlistItem.id !== item.id);
+      setWishlist(updatedWishlist);
+      Storage.setWishlist(updatedWishlist);
+      window.dispatchEvent(new Event('wishlistUpdated'));
       setNotification(`${item.name} added to cart!`);
+      setTimeout(() => setNotification(null), 3000);
+    } catch (e) {
+      alert(e?.message || 'Could not add to cart.');
     }
-    
-    // Remove from wishlist
-    const updatedWishlist = wishlist.filter(wishlistItem => wishlistItem.id !== item.id);
-    setWishlist(updatedWishlist);
-    Storage.setWishlist(updatedWishlist);
-    
-    // Dispatch events to notify other components
-    window.dispatchEvent(new Event('cartUpdated'));
-    window.dispatchEvent(new Event('wishlistUpdated'));
-
-    // Auto-dismiss notification after 3 seconds
-    setTimeout(() => {
-      setNotification(null);
-    }, 3000);
   };
 
 // Update the useEffect to also listen for wishlist updates
@@ -97,7 +75,7 @@ useEffect(() => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
       <Header 
-        cartCount={Storage.getCart().reduce((sum, item) => sum + (item.quantity || 1), 0)}
+        cartCount={totalItemCount}
         wishlistCount={wishlist.length}
         onLogout={onLogout}
         onProfileOpen={onNavigateToProfile}

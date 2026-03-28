@@ -10,18 +10,21 @@ import ProductDetails from '../pages/ProductDetails';
 import Admin from '../pages/Admin';
 import AdminLogin from '../pages/AdminLogin';
 import AboutUs from '../pages/AboutUs';
+import OrderHistory from '../pages/OrderHistory';
+import OrderDetails from '../pages/OrderDetails';
 import { Storage } from '../utils/storage';
-import { ProductProvider } from '../context/ProductContext';
+import { useCart } from '../context/CartContext';
 
 const App = () => {
+  const { totalItemCount, addToCart: addToCartApi } = useCart();
   const [currentPage, setCurrentPage] = useState('login');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [previousProduct, setPreviousProduct] = useState(null);
-  const [cart, setCart] = useState(Storage.getCart());
   const [wishlist, setWishlist] = useState(Storage.getWishlist());
+  const [currentOrderId, setCurrentOrderId] = useState(null);
 
   useEffect(() => {
     // Check authentication on load
@@ -78,6 +81,14 @@ const App = () => {
   const navigateToSignup = () => setCurrentPage('signup');
   const navigateToProfile = () => setCurrentPage('profile');
   const navigateToHistory = () => setCurrentPage('history');
+  const navigateToOrderHistory = () => {
+    setCurrentOrderId(null);
+    setCurrentPage('order-history');
+  };
+  const navigateToOrderDetails = (orderId) => {
+    setCurrentOrderId(orderId);
+    setCurrentPage('order-details');
+  };
   const navigateToWishlist = () => setCurrentPage('wishlist');
   const navigateToCart = () => setCurrentPage('cart');
   const navigateToAdmin = () => setCurrentPage('admin');
@@ -130,115 +141,56 @@ const App = () => {
     navigateToLogin();
   };
 
-// Cart management
-const addToCart = (product) => {
-  setCart(prevCart => {
-    const existingItem = prevCart.find(item => item.id === product.id);
-    let updatedCart;
-    if (existingItem) {
-      updatedCart = prevCart.map(item => 
-        item.id === product.id 
-          ? { ...item, quantity: item.quantity + 1 }
-          : item
-      );
-    } else {
-      updatedCart = [...prevCart, { ...product, quantity: 1 }];
-    }
-    Storage.setCart(updatedCart);
-    // Dispatch custom event
-    window.dispatchEvent(new Event('cartUpdated'));
-    return updatedCart;
-  });
-};
-
-const removeFromCart = (productId) => {
-  setCart(prevCart => {
-    const updatedCart = prevCart.filter(item => item.id !== productId);
-    Storage.setCart(updatedCart);
-    // Dispatch custom event
-    window.dispatchEvent(new Event('cartUpdated'));
-    return updatedCart;
-  });
-};
-
-// Add this new function to sync cart with localStorage
-const syncCart = () => {
-  const storedCart = Storage.getCart();
-  setCart(storedCart);
-};
-
-// Add this useEffect to listen for cart updates
-useEffect(() => {
-  const handleCartUpdate = () => {
-    syncCart();
-  };
-  
-  window.addEventListener('cartUpdated', handleCartUpdate);
-  window.addEventListener('storage', handleCartUpdate);
-  
-  return () => {
-    window.removeEventListener('cartUpdated', handleCartUpdate);
-    window.removeEventListener('storage', handleCartUpdate);
-  };
-}, []);
-
   // Wishlist management
-  // Wishlist management
-const addToWishlist = (product) => {
-  setWishlist(prev => {
-    if (!prev.some(item => item.id === product.id)) {
-      const updatedWishlist = [...prev, product];
+  const addToWishlist = (product) => {
+    setWishlist(prev => {
+      if (!prev.some(item => item.id === product.id)) {
+        const updatedWishlist = [...prev, product];
+        Storage.setWishlist(updatedWishlist);
+        window.dispatchEvent(new Event('wishlistUpdated'));
+        return updatedWishlist;
+      }
+      return prev;
+    });
+  };
+
+  const removeFromWishlist = (productId) => {
+    setWishlist(prev => {
+      const updatedWishlist = prev.filter(item => item.id !== productId);
       Storage.setWishlist(updatedWishlist);
       window.dispatchEvent(new Event('wishlistUpdated'));
       return updatedWishlist;
-    }
-    return prev;
-  });
-};
-
-const removeFromWishlist = (productId) => {
-  setWishlist(prev => {
-    const updatedWishlist = prev.filter(item => item.id !== productId);
-    Storage.setWishlist(updatedWishlist);
-    window.dispatchEvent(new Event('wishlistUpdated'));
-    return updatedWishlist;
-  });
-};
-
-// Add sync function for wishlist
-const syncWishlist = () => {
-  const storedWishlist = Storage.getWishlist();
-  setWishlist(storedWishlist);
-};
-
-// Update the useEffect to handle both cart and wishlist updates
-useEffect(() => {
-  const handleStorageUpdate = () => {
-    syncCart();
-    syncWishlist();
-  };
-  
-  window.addEventListener('cartUpdated', handleStorageUpdate);
-  window.addEventListener('wishlistUpdated', handleStorageUpdate);
-  window.addEventListener('storage', handleStorageUpdate);
-  
-  return () => {
-    window.removeEventListener('cartUpdated', handleStorageUpdate);
-    window.removeEventListener('wishlistUpdated', handleStorageUpdate);
-    window.removeEventListener('storage', handleStorageUpdate);
-  };
-}, []);
-
-  // Move product from wishlist to cart
-  const moveFromWishlistToCart = (product) => {
-    addToCart(product);
-    removeFromWishlist(product.id);
+    });
   };
 
-  // Save cart and wishlist to localStorage on changes
+  const syncWishlist = () => {
+    const storedWishlist = Storage.getWishlist();
+    setWishlist(storedWishlist);
+  };
+
   useEffect(() => {
-    Storage.setCart(cart);
-  }, [cart]);
+    const handleStorageUpdate = () => {
+      syncWishlist();
+    };
+  
+    window.addEventListener('wishlistUpdated', handleStorageUpdate);
+    window.addEventListener('storage', handleStorageUpdate);
+  
+    return () => {
+      window.removeEventListener('wishlistUpdated', handleStorageUpdate);
+      window.removeEventListener('storage', handleStorageUpdate);
+    };
+  }, []);
+
+  // Move product from wishlist to cart (server-backed cart)
+  const moveFromWishlistToCart = async (product) => {
+    try {
+      await addToCartApi(product.id, 1);
+      removeFromWishlist(product.id);
+    } catch (e) {
+      alert(e?.message || 'Could not add to cart.');
+    }
+  };
 
   useEffect(() => {
     Storage.setWishlist(wishlist);
@@ -278,6 +230,8 @@ useEffect(() => {
     />;
   }
 
+  const wishlistCount = wishlist.length;
+
   // Render authenticated pages
   switch (currentPage) {
     case 'profile':
@@ -302,6 +256,31 @@ useEffect(() => {
           onLogout={handleLogout}
         />
       );
+    case 'order-history':
+      return (
+        <OrderHistory 
+          onNavigateToHome={navigateToHome}
+          onNavigateToProfile={navigateToProfile}
+          onNavigateToWishlist={navigateToWishlist}
+          onNavigateToAbout={navigateToAbout}
+          onNavigateToCart={navigateToCart}
+          onNavigateToOrderDetails={navigateToOrderDetails}
+          onLogout={handleLogout}
+        />
+      );
+    case 'order-details':
+      return (
+        <OrderDetails 
+          orderId={currentOrderId}
+          onNavigateToHome={navigateToHome}
+          onNavigateToProfile={navigateToProfile}
+          onNavigateToHistory={navigateToOrderHistory}
+          onNavigateToWishlist={navigateToWishlist}
+          onNavigateToAbout={navigateToAbout}
+          onNavigateToCart={navigateToCart}
+          onLogout={handleLogout}
+        />
+      );
     case 'wishlist':
       return (
         <Wishlist 
@@ -321,6 +300,7 @@ useEffect(() => {
           onNavigateToHistory={navigateToHistory}
           onNavigateToWishlist={navigateToWishlist}
           onNavigateToAbout={navigateToAbout}
+          onNavigateToCart={navigateToCart}
           onLogout={handleLogout}
         />
       );
@@ -344,25 +324,20 @@ useEffect(() => {
         />
       );
     case 'productDetails': {
-      const cartCount = cart.reduce((total, item) => total + (item.quantity || 1), 0);
-      const wishlistCount = wishlist.length;
       return (
         <ProductDetails 
           selectedProduct={selectedProduct}
-          cart={cart}
           wishlist={wishlist}
           onNavigateToHome={navigateToHome}
           onNavigateToAbout={navigateToAbout}
-          onAddToCart={addToCart}
           onAddToWishlist={addToWishlist}
-          onRemoveFromCart={removeFromCart}
           onRemoveFromWishlist={removeFromWishlist}
           onNavigateToCart={navigateToCart}
           onNavigateToWishlist={navigateToWishlist}
           onNavigateToProfile={navigateToProfile}
           onNavigateToHistory={navigateToHistory}
           onLogout={handleLogout}
-          cartCount={cartCount}
+          cartCount={totalItemCount}
           wishlistCount={wishlistCount}
           isAdmin={isAdmin}
           onBackToAdmin={navigateToAdmin}
@@ -372,8 +347,6 @@ useEffect(() => {
       );
     }
     default: {
-      const defaultCartCount = cart.reduce((total, item) => total + (item.quantity || 1), 0);
-      const defaultWishlistCount = wishlist.length;
       return (
         <Home 
           onLogout={handleLogout}
@@ -384,14 +357,11 @@ useEffect(() => {
           onNavigateToAbout={navigateToAbout}
           onNavigateToProductDetails={navigateToProductDetails}
           onNavigateToHome={navigateToHome}
-          cart={cart}
           wishlist={wishlist}
-          onAddToCart={addToCart}
           onAddToWishlist={addToWishlist}
-          onRemoveFromCart={removeFromCart}
           onRemoveFromWishlist={removeFromWishlist}
-          cartCount={defaultCartCount}
-          wishlistCount={defaultWishlistCount}
+          cartCount={totalItemCount}
+          wishlistCount={wishlistCount}
         />
       );
     }

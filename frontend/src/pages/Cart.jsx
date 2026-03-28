@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { FaArrowLeft, FaTrash, FaPlus, FaMinus, FaCreditCard, FaEraser, FaWallet } from 'react-icons/fa';
 import Header from '../components/layout/Header';
 import RevealSection from '../components/ui/RevealSection';
 import { Storage } from '../utils/storage';
+import { useCart } from '../context/CartContext';
+import MockPaymentModal from '../components/ui/MockPaymentModal';
 
 const Cart = ({ 
   onNavigateToHome,
@@ -10,10 +12,24 @@ const Cart = ({
   onNavigateToHistory,
   onNavigateToWishlist,
   onNavigateToAbout,
+  onNavigateToCart,
   onLogout
 }) => {
-  const [cart, setCart] = useState(Storage.getCart());
-  const [checkoutStep, setCheckoutStep] = useState('cart'); // 'cart', 'checkout', 'success'
+  const {
+    items,
+    loading,
+    error,
+    fetchCart,
+    updateQuantity,
+    removeFromCart,
+    totalPrice,
+    totalItemCount,
+  } = useCart();
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [pendingOrderData, setPendingOrderData] = useState(null);
+  const [checkoutStep, setCheckoutStep] = useState('cart');
+  const [pendingLineId, setPendingLineId] = useState(null);
+  const [clearing, setClearing] = useState(false);
   const [checkoutData, setCheckoutData] = useState({
     name: '',
     email: '',
@@ -22,104 +38,171 @@ const Cart = ({
     paymentMethod: 'cash'
   });
 
-useEffect(() => {
-  const loadCart = () => {
-    setCart(Storage.getCart());
-  };
-  
-  loadCart();
-  
-  // Listen for storage changes from other tabs/windows
-  window.addEventListener('storage', loadCart);
-  // Listen for custom cart update events
-  window.addEventListener('cartUpdated', loadCart);
-  
-  return () => {
-    window.removeEventListener('storage', loadCart);
-    window.removeEventListener('cartUpdated', loadCart);
-  };
-}, []);
-
-  const updateQuantity = (id, newQuantity) => {
-    if (newQuantity < 1) {
-      removeItem(id);
-      return;
-    }
-    const updatedCart = cart.map(item => 
-      item.id === id ? { ...item, quantity: newQuantity } : item
-    );
-    setCart(updatedCart);
-    Storage.setCart(updatedCart);
-  };
-
-  const removeItem = (id) => {
-    const updatedCart = cart.filter(item => item.id !== id);
-    setCart(updatedCart);
-    Storage.setCart(updatedCart);
-  };
-
- const clearCart = () => {
-  const emptyCart = [];
-  setCart(emptyCart);
-  Storage.setCart(emptyCart);
-  window.dispatchEvent(new Event('cartUpdated'));
-};
-
-  const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const subtotal = totalPrice;
   const shipping = subtotal > 5000 ? 0 : 200;
   const total = subtotal + shipping;
 
+  const productOf = (line) => line.product || {};
+
+  const changeQty = async (line, delta) => {
+    const next = line.quantity + delta;
+    if (next < 1) {
+      if (!window.confirm('Remove this item from your cart?')) return;
+      setPendingLineId(line.id);
+      try {
+        await removeFromCart(line.id);
+      } catch (e) {
+        alert(e?.message || 'Could not remove item.');
+      } finally {
+        setPendingLineId(null);
+      }
+      return;
+    }
+    setPendingLineId(line.id);
+    try {
+      await updateQuantity(line.id, next);
+    } catch (e) {
+      alert(e?.message || 'Could not update quantity.');
+    } finally {
+      setPendingLineId(null);
+    }
+  };
+
+  const handleRemoveLine = async (line) => {
+    if (!window.confirm(`Remove "${productOf(line).name}" from your cart?`)) return;
+    setPendingLineId(line.id);
+    try {
+      await removeFromCart(line.id);
+    } catch (e) {
+      alert(e?.message || 'Could not remove item.');
+    } finally {
+      setPendingLineId(null);
+    }
+  };
+
+  const clearCart = async () => {
+    if (!items.length) return;
+    if (!window.confirm('Remove all items from your cart?')) return;
+    setClearing(true);
+    try {
+      const copy = [...items];
+      for (const line of copy) {
+        await removeFromCart(line.id);
+      }
+    } catch (e) {
+      alert(e?.message || 'Could not clear cart.');
+      await fetchCart();
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const handleCheckout = () => {
-    if (cart.length === 0) {
+    if (items.length === 0) {
       alert('Your cart is empty!');
       return;
     }
     setCheckoutStep('checkout');
   };
 
-  const handlePayment = (e) => {
+  // New function to submit order to backend API
+  const submitOrder = async (paymentMethod) => {
+    setClearing(true);
+  
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        alert('Please login to continue');
+        onNavigateToHome();
+        return;
+      }
+  
+      const response = await fetch('http://127.0.0.1:5000/api/orders/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          payment_method: paymentMethod,
+          customer_name: checkoutData.name,
+          customer_email: checkoutData.email,
+          customer_phone: checkoutData.phone,
+          customer_address: checkoutData.address
+        })
+      });
+  
+      const data = await response.json();
+  
+      if (response.ok) {
+        // Refresh cart after successful order
+        await fetchCart();
+        setCheckoutStep('success');
+      } else {
+        alert(data.error || 'Failed to create order. Please try again.');
+      }
+    } catch (error) {
+      console.error('Order creation error:', error);
+      alert('Network error. Please check your connection and try again.');
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  // Updated handlePayment function with mock modal for EasyPaisa/JazzCash
+  const handlePayment = async (e) => {
     e.preventDefault();
     
-    // Validate form
     if (!checkoutData.name || !checkoutData.email || !checkoutData.phone || !checkoutData.address) {
       alert('Please fill all required fields');
       return;
     }
 
-    // Create order
-    const order = {
-      id: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      date: new Date().toISOString(),
-      items: [...cart],
-      total: total,
-      customer: { ...checkoutData },
-      status: 'processing',
-      paymentMethod: checkoutData.paymentMethod
-    };
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Please login to continue');
+      onNavigateToHome();
+      return;
+    }
 
-    // Save to orders/history
-    const orders = Storage.getOrders();
-    orders.unshift(order);
-    Storage.setOrders(orders);
-
-    // Clear cart
-    clearCart();
+    let paymentMethod = checkoutData.paymentMethod;
     
-    // Show success
-    setCheckoutStep('success');
+    // For EasyPaisa and JazzCash, show mock payment modal first
+    if (paymentMethod === 'easypaisa' || paymentMethod === 'jazzcash') {
+      setPendingOrderData({
+        payment_method: paymentMethod,
+        customer_name: checkoutData.name,
+        customer_email: checkoutData.email,
+        customer_phone: checkoutData.phone,
+        customer_address: checkoutData.address
+      });
+      setShowPaymentModal(true);
+      return;
+    }
+
+    // For Cash on Delivery, proceed directly
+    await submitOrder(paymentMethod);
+  };
+
+  // Handle successful mock payment
+  const handleMockPaymentSuccess = async () => {
+    if (pendingOrderData) {
+      await submitOrder(pendingOrderData.payment_method);
+      setPendingOrderData(null);
+    }
   };
 
   if (checkoutStep === 'success') {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
         <Header 
-          cartCount={0}
+          cartCount={totalItemCount}
           wishlistCount={Storage.getWishlist().length}
           onLogout={onLogout}
           onProfileOpen={onNavigateToProfile}
           onHistoryOpen={onNavigateToHistory}
           onWishlistOpen={onNavigateToWishlist}
-          onCartOpen={() => {}}
+          onCartOpen={onNavigateToCart}
           onAboutOpen={onNavigateToAbout}
         />
         
@@ -141,13 +224,13 @@ useEffect(() => {
               </div>
 
               <div className="bg-gray-800/50 rounded-2xl p-6 mb-6">
-                <h2 className="text-xl font-bold text-white mb-4">What's Next?</h2>
+                <h2 className="text-xl font-bold text-white mb-4">What&apos;s Next?</h2>
                 <div className="space-y-3 text-left">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">1</div>
                     <div>
                       <p className="text-white font-medium">Order Processing</p>
-                      <p className="text-gray-400 text-sm">We're preparing your order</p>
+                      <p className="text-gray-400 text-sm">We&apos;re preparing your order</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
@@ -184,13 +267,13 @@ useEffect(() => {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
         <Header 
-          cartCount={cart.reduce((sum, item) => sum + (item.quantity || 1), 0)}
+          cartCount={totalItemCount}
           wishlistCount={Storage.getWishlist().length}
           onLogout={onLogout}
           onProfileOpen={onNavigateToProfile}
           onHistoryOpen={onNavigateToHistory}
           onWishlistOpen={onNavigateToWishlist}
-          onCartOpen={() => {}}
+          onCartOpen={onNavigateToCart}
           onAboutOpen={onNavigateToAbout}
         />
         
@@ -205,12 +288,10 @@ useEffect(() => {
             </button>
 
             <div className="max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {/* Checkout Form */}
               <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50">
                 <h3 className="text-2xl font-bold text-white mb-6">Checkout Details</h3>
                 
                 <form onSubmit={handlePayment} className="space-y-4">
-                  {/* ... contents identical ... */}
                   <div>
                     <label className="block text-gray-300 mb-2">Full Name *</label>
                     <input
@@ -305,29 +386,33 @@ useEffect(() => {
 
                   <button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white py-4 rounded-xl font-bold text-lg transition-all duration-300 hover:scale-105 mt-6"
+                    disabled={clearing}
+                    className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white py-4 rounded-xl font-bold text-lg transition-all duration-300 hover:scale-105 mt-6 disabled:opacity-60"
                   >
-                    Complete Payment
+                    {clearing ? 'Processing...' : 'Complete Payment'}
                   </button>
                 </form>
               </div>
 
-              {/* Order Summary */}
               <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50">
                 <h3 className="text-2xl font-bold text-white mb-6">Order Summary</h3>
                 
                 <div className="space-y-4 mb-6">
-                  {cart.map(item => (
-                    <div key={item.id} className="flex justify-between items-center bg-gray-700/30 rounded-lg p-3">
-                      <div>
-                        <p className="text-white font-medium">{item.name}</p>
-                        <p className="text-gray-400 text-sm">Qty: {item.quantity}</p>
+                  {items.map(line => {
+                    const p = productOf(line);
+                    const unit = typeof p.price === 'number' ? p.price : 0;
+                    return (
+                      <div key={line.id} className="flex justify-between items-center bg-gray-700/30 rounded-lg p-3">
+                        <div>
+                          <p className="text-white font-medium">{p.name}</p>
+                          <p className="text-gray-400 text-sm">Qty: {line.quantity}</p>
+                        </div>
+                        <p className="text-orange-400 font-bold">
+                          Rs. {(unit * line.quantity).toLocaleString()}
+                        </p>
                       </div>
-                      <p className="text-orange-400 font-bold">
-                        Rs. {(item.price * item.quantity).toLocaleString()}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="space-y-3 pt-4 border-t border-gray-700">
@@ -353,21 +438,32 @@ useEffect(() => {
             </div>
           </RevealSection>
         </div>
+        
+        {/* Mock Payment Modal */}
+        <MockPaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => {
+            setShowPaymentModal(false);
+            setPendingOrderData(null);
+          }}
+          onSuccess={handleMockPaymentSuccess}
+          amount={total}
+          method={checkoutData.paymentMethod}
+        />
       </div>
     );
   }
 
-  // Default cart view
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
       <Header 
-        cartCount={cart.reduce((sum, item) => sum + (item.quantity || 1), 0)}
+        cartCount={totalItemCount}
         wishlistCount={Storage.getWishlist().length}
         onLogout={onLogout}
         onProfileOpen={onNavigateToProfile}
         onHistoryOpen={onNavigateToHistory}
         onWishlistOpen={onNavigateToWishlist}
-        onCartOpen={() => {}}
+        onCartOpen={onNavigateToCart}
         onAboutOpen={onNavigateToAbout}
       />
       
@@ -380,6 +476,28 @@ useEffect(() => {
             <FaArrowLeft className="group-hover:-translate-x-1 transition-transform" />
             Back to Home
           </button>
+
+          {loading && items.length === 0 && (
+            <div className="py-12 flex justify-center">
+              <div className="text-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto mb-4"></div>
+                <p className="text-gray-400">Loading your cart...</p>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="mb-6 p-4 bg-red-900/20 border border-red-700/40 rounded-xl">
+              <p className="text-red-300">{error}</p>
+              <button
+                type="button"
+                onClick={() => fetchCart()}
+                className="mt-2 text-orange-400 hover:underline"
+              >
+                Try again
+              </button>
+            </div>
+          )}
 
           <div className="max-w-6xl mx-auto">
             <div className="flex items-center justify-between mb-8">
@@ -395,26 +513,28 @@ useEffect(() => {
                 </div>
               </div>
               
-              {cart.length > 0 && (
+              {items.length > 0 && (
                 <button
+                  type="button"
                   onClick={clearCart}
-                  className="flex items-center gap-2 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-lg transition"
+                  disabled={clearing || loading}
+                  className="flex items-center gap-2 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-lg transition disabled:opacity-50"
                 >
                   <FaEraser />
-                  Clear Cart
+                  {clearing ? 'Clearing...' : 'Clear Cart'}
                 </button>
               )}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Cart Items */}
               <div className="lg:col-span-2 space-y-6">
-                {cart.length === 0 ? (
+                {!loading && items.length === 0 ? (
                   <div className="bg-gray-800/50 rounded-2xl p-8 text-center border border-gray-700/50">
                     <div className="text-6xl mb-4">🛒</div>
                     <h3 className="text-2xl text-gray-300 mb-3">Your cart is empty</h3>
                     <p className="text-gray-500 mb-6">Add some items to get started!</p>
                     <button
+                      type="button"
                       onClick={onNavigateToHome}
                       className="px-6 py-3 bg-gradient-to-r from-orange-500 to-pink-500 text-white rounded-lg hover:scale-105 transition-transform"
                     >
@@ -422,73 +542,79 @@ useEffect(() => {
                     </button>
                   </div>
                 ) : (
-                  cart.map((item) => (
-                    <div 
-                      key={item.id}
-                      className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all duration-300 group"
-                    >
-                      <div className="flex flex-col md:flex-row gap-6">
-                        {/* Image */}
-                        <div className="md:w-32 md:h-32 w-full h-48 rounded-xl overflow-hidden">
-                          <img 
-                            src={item.image} 
-                            alt={item.name}
-                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                          />
-                        </div>
-
-                        {/* Details */}
-                        <div className="flex-1">
-                          <div className="flex justify-between items-start mb-4">
-                            <div>
-                              <h3 className="text-xl font-semibold text-white mb-1">{item.name}</h3>
-                              <p className="text-gray-400 text-sm">{item.category}</p>
-                            </div>
-                            <button
-                              onClick={() => removeItem(item.id)}
-                              className="text-red-400 hover:text-red-300 p-2 hover:bg-red-500/10 rounded-lg transition-colors"
-                            >
-                              <FaTrash />
-                            </button>
+                  items.map((line) => {
+                    const p = productOf(line);
+                    const unit = typeof p.price === 'number' ? p.price : 0;
+                    const busy = pendingLineId === line.id || clearing;
+                    return (
+                      <div 
+                        key={line.id}
+                        className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all duration-300 group"
+                      >
+                        <div className="flex flex-col md:flex-row gap-6">
+                          <div className="md:w-32 md:h-32 w-full h-48 rounded-xl overflow-hidden">
+                            <img 
+                              src={p.image_url || 'https://via.placeholder.com/300?text=Product'} 
+                              alt={p.name || 'Product'}
+                              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                            />
                           </div>
 
-                          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                            {/* Quantity Controls */}
-                            <div className="flex items-center gap-3">
+                          <div className="flex-1">
+                            <div className="flex justify-between items-start mb-4">
+                              <div>
+                                <h3 className="text-xl font-semibold text-white mb-1">{p.name}</h3>
+                                <p className="text-gray-400 text-sm">{p.category}</p>
+                              </div>
                               <button
-                                onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                                className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-lg flex items-center justify-center transition-colors"
+                                type="button"
+                                onClick={() => handleRemoveLine(line)}
+                                disabled={busy}
+                                className="text-red-400 hover:text-red-300 p-2 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-50"
                               >
-                                <FaMinus />
-                              </button>
-                              <span className="text-xl font-bold text-white w-12 text-center">
-                                {item.quantity}
-                              </span>
-                              <button
-                                onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                                className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-lg flex items-center justify-center transition-colors"
-                              >
-                                <FaPlus />
+                                <FaTrash />
                               </button>
                             </div>
 
-                            {/* Price */}
-                            <div className="text-right">
-                              <p className="text-gray-400">Price</p>
-                              <p className="text-2xl font-bold text-orange-400">
-                                Rs. {(item.price * item.quantity).toLocaleString()}
-                              </p>
-                              <p className="text-gray-500 text-sm">Rs. {item.price.toLocaleString()} each</p>
+                            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => changeQty(line, -1)}
+                                  disabled={busy}
+                                  className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-lg flex items-center justify-center transition-colors disabled:opacity-50"
+                                >
+                                  <FaMinus />
+                                </button>
+                                <span className="text-xl font-bold text-white w-12 text-center">
+                                  {line.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => changeQty(line, 1)}
+                                  disabled={busy}
+                                  className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-lg flex items-center justify-center transition-colors disabled:opacity-50"
+                                >
+                                  <FaPlus />
+                                </button>
+                              </div>
+
+                              <div className="text-right">
+                                <p className="text-gray-400">Subtotal</p>
+                                <p className="text-2xl font-bold text-orange-400">
+                                  Rs. {(unit * line.quantity).toLocaleString()}
+                                </p>
+                                <p className="text-gray-500 text-sm">Rs. {unit.toLocaleString()} each</p>
+                              </div>
                             </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
-              {/* Order Summary */}
               <div className="lg:col-span-1">
                 <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50 sticky top-8">
                   <h3 className="text-2xl font-bold text-white mb-6">Order Summary</h3>
@@ -504,10 +630,6 @@ useEffect(() => {
                         {shipping === 0 ? 'FREE' : `Rs. ${shipping}`}
                       </span>
                     </div>
-                    {/* <div className="flex justify-between text-gray-300">
-                      <span>Tax (16%)</span>
-                      <span>Rs. {tax.toLocaleString()}</span>
-                    </div> */}
                     <div className="h-px bg-gray-700 my-2"></div>
                     <div className="flex justify-between text-xl font-bold">
                       <span className="text-white">Total</span>
@@ -518,9 +640,10 @@ useEffect(() => {
                   </div>
 
                   <button 
+                    type="button"
                     onClick={handleCheckout}
-                    disabled={cart.length === 0}
-                    className={`w-full py-4 rounded-xl font-bold text-lg transition-all duration-300 ${cart.length === 0 ? 'bg-gray-700 text-gray-400 cursor-not-allowed' : 'bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105 shadow-lg hover:shadow-2xl'}`}
+                    disabled={items.length === 0 || loading}
+                    className={`w-full py-4 rounded-xl font-bold text-lg transition-all duration-300 ${items.length === 0 ? 'bg-gray-700 text-gray-400 cursor-not-allowed' : 'bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105 shadow-lg hover:shadow-2xl'}`}
                   >
                     Proceed to Checkout
                   </button>

@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { ProductProvider } from '../context/ProductContext';
 import { AuthProvider } from '../context/AuthContext';
+import { CartProvider } from '../context/CartContext';
 import '../styles/index.css';
 
 // Clear any existing content
@@ -11,9 +12,11 @@ if (rootElement) {
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
       <AuthProvider>
-        <ProductProvider>
-          <App />
-        </ProductProvider>
+        <CartProvider>
+          <ProductProvider>
+            <App />
+          </ProductProvider>
+        </CartProvider>
       </AuthProvider>
     </React.StrictMode>
   );

@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify
+from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 
 from extensions import db
@@ -22,8 +23,23 @@ def _parse_bool(val):
 
 @products_bp.route("/", methods=["GET"])
 def get_products():
-    """Public: return all products."""
-    products = Product.query.order_by(Product.created_at.desc()).all()
+    """Public: return products, optionally filtered by category and/or purpose (query params)."""
+    category = (request.args.get("category") or "").strip()
+    purpose = (request.args.get("purpose") or "").strip()
+
+    query = Product.query
+
+    if category:
+        query = query.filter(func.lower(Product.category) == category.lower())
+
+    if purpose:
+        # Supports comma-separated purposes in DB (e.g. "Office Work, Student")
+        query = query.filter(
+            Product.purpose.isnot(None),
+            Product.purpose.ilike(f"%{purpose}%"),
+        )
+
+    products = query.order_by(Product.created_at.desc()).all()
     return jsonify({"products": [p.to_dict() for p in products]}), 200
 
 
@@ -48,6 +64,7 @@ def create_product(current_user_id):
     category = (data.get("category") or "").strip()
     description = (data.get("description") or "").strip() or None
     image_url = (data.get("image_url") or "").strip() or None
+    purpose = (data.get("purpose") or "").strip() or None
 
     if not name:
         return jsonify({"error": "Product name is required."}), 400
@@ -76,6 +93,7 @@ def create_product(current_user_id):
         description=description,
         price=price,
         image_url=image_url,
+        purpose=purpose,
         stock=stock,
         featured=featured,
     )
@@ -119,6 +137,9 @@ def update_product(product_id, current_user_id):
 
     if "image_url" in data:
         product.image_url = (data.get("image_url") or "").strip() or None
+
+    if "purpose" in data:
+        product.purpose = (data.get("purpose") or "").strip() or None
 
     if "price" in data:
         try:

@@ -5,17 +5,13 @@ import Footer from '../components/layout/Footer';
 import ProductCard from '../components/features/products/ProductCard';
 import Chatbot from '../components/features/chatbot/Chatbot';
 import RevealSection from '../components/ui/RevealSection';
-import { Storage } from '../utils/storage';
-import { useProducts } from '../context/ProductContext';
+import { useCart } from '../context/CartContext';
 
 const ProductDetails = ({ 
   selectedProduct,
-  cart,
   wishlist,
   onNavigateToHome,
-  onAddToCart,
   onAddToWishlist,
-  onRemoveFromCart,
   onRemoveFromWishlist,
   onNavigateToCart,
   onNavigateToWishlist,
@@ -30,12 +26,10 @@ const ProductDetails = ({
   onProductSelectForSetup,
   onBack
 }) => {
-  const { products } = useProducts();
+  const { addToCart, addingProductId, lineForProductId } = useCart();
   const [isWishlisted, setIsWishlisted] = useState(false);
-  const [isInCart, setIsInCart] = useState(false);
-  const [selectedImage, setSelectedImage] = useState('');
+  const [qty, setQty] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState([]);
-  const [isMounted, setIsMounted] = useState(false);
 
   // Scroll to top when product changes
   useEffect(() => {
@@ -43,18 +37,18 @@ const ProductDetails = ({
   }, [selectedProduct]);
 
   useEffect(() => {
-    setIsMounted(true);
-    
-    // Check if product is in cart and wishlist
     if (selectedProduct) {
       setIsWishlisted(wishlist.some(item => item.id === selectedProduct.id));
-      setIsInCart(cart.some(item => item.id === selectedProduct.id));
+      setQty(1);
       
       // Get related products from completeSetupItems
       const related = selectedProduct.completeSetupItems || [];
       setRelatedProducts(related.slice(0, 4));
     }
-  }, [selectedProduct, cart, wishlist]);
+  }, [selectedProduct, wishlist]);
+
+  const cartLine = selectedProduct ? lineForProductId(selectedProduct.id) : null;
+  const isInCart = !!cartLine;
 
   if (!selectedProduct) {
     return (
@@ -102,14 +96,16 @@ const ProductDetails = ({
     setIsWishlisted(!isWishlisted);
   };
 
-  const handleCartClick = () => {
-    if (isInCart && onRemoveFromCart) {
-      onRemoveFromCart(selectedProduct.id);
-    } else if (onAddToCart) {
-      onAddToCart(selectedProduct);
+  const handleAddToCart = async () => {
+    if (!selectedProduct) return;
+    try {
+      await addToCart(selectedProduct.id, qty);
+    } catch (e) {
+      alert(e?.message || 'Could not add to cart.');
     }
-    setIsInCart(!isInCart);
   };
+
+  const adding = selectedProduct && addingProductId === selectedProduct.id;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900 text-white overflow-hidden">
@@ -154,7 +150,7 @@ const ProductDetails = ({
               <div className="flex items-center justify-center">
                 <div className="relative w-full aspect-square bg-gray-800/50 rounded-2xl overflow-hidden border border-gray-700/30 group">
                   <img 
-                    src={selectedProduct.image} 
+                    src={selectedProduct.image || selectedProduct.image_url} 
                     alt={selectedProduct.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
@@ -199,9 +195,19 @@ const ProductDetails = ({
                   </p>
                 </div>
 
+                {/* Stock */}
+                {typeof selectedProduct.stock === 'number' && (
+                  <p className="text-gray-400 text-sm mb-4">
+                    Availability:{' '}
+                    <span className={selectedProduct.stock > 0 ? 'text-green-400 font-semibold' : 'text-red-400 font-semibold'}>
+                      {selectedProduct.stock > 0 ? `${selectedProduct.stock} in stock` : 'Out of stock'}
+                    </span>
+                  </p>
+                )}
+
                 {/* Brand & Tags */}
                 <div className="mb-8">
-                  <p className="text-gray-400 text-sm mb-3">Brand: <span className="text-white font-semibold">{selectedProduct.brand}</span></p>
+                  <p className="text-gray-400 text-sm mb-3">Brand: <span className="text-white font-semibold">{selectedProduct.brand || '—'}</span></p>
                   <div className="flex flex-wrap gap-2">
                     {(selectedProduct.tags || []).map(tag => (
                       <span 
@@ -216,15 +222,41 @@ const ProductDetails = ({
 
                 {/* Action Buttons - Hide if Admin */}
                 {!isAdmin && (
-                  <div className="flex gap-4 mb-8">
+                  <div className="flex flex-col sm:flex-row gap-4 mb-8 items-stretch sm:items-center">
+                    <div className="flex items-center gap-3 bg-gray-800/50 border border-gray-700 rounded-lg px-2 py-2">
+                      <button
+                        type="button"
+                        onClick={() => setQty((q) => Math.max(1, q - 1))}
+                        className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-lg flex items-center justify-center transition-colors text-white"
+                        aria-label="Decrease quantity"
+                      >
+                        −
+                      </button>
+                      <span className="text-xl font-bold text-white w-12 text-center">{qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => setQty((q) => q + 1)}
+                        className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-lg flex items-center justify-center transition-colors text-white"
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                    </div>
                     <button 
-                      onClick={handleCartClick}
-                      className={`flex-grow py-4 rounded-lg font-semibold transition-all duration-300 flex items-center justify-center gap-3 text-lg ${isInCart ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:shadow-lg hover:shadow-green-500/50' : 'bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105 hover:shadow-lg hover:shadow-orange-500/50'}`}
+                      type="button"
+                      onClick={handleAddToCart}
+                      disabled={adding || (typeof selectedProduct.stock === 'number' && selectedProduct.stock < 1)}
+                      className={`flex-grow py-4 rounded-lg font-semibold transition-all duration-300 flex items-center justify-center gap-3 text-lg ${adding ? 'opacity-80 cursor-wait' : ''} ${isInCart ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:shadow-lg hover:shadow-green-500/50' : 'bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105 hover:shadow-lg hover:shadow-orange-500/50'}`}
                     >
-                      {isInCart ? (
+                      {adding ? (
+                        <>
+                          <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" />
+                          Adding...
+                        </>
+                      ) : isInCart ? (
                         <>
                           <FaCheck className="text-xl" />
-                          In Cart
+                          Add more to cart
                         </>
                       ) : (
                         <>
@@ -287,10 +319,8 @@ const ProductDetails = ({
                   <ProductCard
                     key={product.id}
                     product={product}
-                    onAddToCart={onAddToCart}
                     onAddToWishlist={onAddToWishlist}
                     onProductSelectForSetup={onProductSelectForSetup}
-                    onRemoveFromCart={onRemoveFromCart}
                     onRemoveFromWishlist={onRemoveFromWishlist}
                     isAdmin={isAdmin}
                   />

@@ -5,7 +5,7 @@ import { fetchApi } from '../utils/api';
 export const ProductContext = createContext();
 
 const normalizeProduct = (p) => {
-  // Backend fields: image_url, featured
+  // Backend fields: image_url, featured, purpose
   // Frontend components expect: image, isFeatured, plus optional rating/brand/tags fields.
   const featured = !!(p?.featured ?? p?.isFeatured);
   const image = p?.image || p?.image_url || 'https://via.placeholder.com/600x600?text=Product';
@@ -17,6 +17,7 @@ const normalizeProduct = (p) => {
     description: p?.description || '',
     price: typeof p?.price === 'number' ? p.price : Number(p?.price || 0),
     category: p?.category || '',
+    purpose: p?.purpose || '',
     image_url: p?.image_url || null,
     image,
     stock: typeof p?.stock === 'number' ? p.stock : Number(p?.stock || 0),
@@ -30,17 +31,33 @@ const normalizeProduct = (p) => {
   };
 };
 
+function buildProductsPath(opts = {}) {
+  const { category, purpose } = opts;
+  const params = new URLSearchParams();
+  if (category) params.set('category', category);
+  if (purpose) params.set('purpose', purpose);
+  const qs = params.toString();
+  return qs ? `products/?${qs}` : 'products/';
+}
+
 // Provider component
 export const ProductProvider = ({ children }) => {
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [selectedPurpose, setSelectedPurpose] = useState(null);
 
-  const fetchProducts = useCallback(async () => {
+  const fetchProducts = useCallback(async (opts = {}) => {
+    const params = opts && typeof opts === 'object' ? opts : {};
+    if (Object.prototype.hasOwnProperty.call(params, 'purpose')) {
+      setSelectedPurpose(params.purpose || null);
+    }
+
     setIsLoading(true);
     setError('');
     try {
-      const data = await fetchApi('products/', { method: 'GET' });
+      const path = buildProductsPath(params);
+      const data = await fetchApi(path, { method: 'GET' });
       const list = Array.isArray(data?.products) ? data.products : [];
       setProducts(list.map(normalizeProduct));
       return list;
@@ -52,6 +69,14 @@ export const ProductProvider = ({ children }) => {
       setIsLoading(false);
     }
   }, []);
+
+  const fetchProductsByPurpose = useCallback(
+    async (purpose, extra = {}) => {
+      setSelectedPurpose(purpose || null);
+      return fetchProducts({ ...extra, purpose: purpose || undefined });
+    },
+    [fetchProducts]
+  );
 
   const fetchProductById = useCallback(async (id) => {
     if (!id && id !== 0) return null;
@@ -71,6 +96,7 @@ export const ProductProvider = ({ children }) => {
       price: productData?.price,
       category: productData?.category,
       image_url: productData?.image_url || productData?.image,
+      purpose: productData?.purpose,
       stock: productData?.stock,
       featured: productData?.featured ?? productData?.isFeatured ?? false,
     };
@@ -109,18 +135,27 @@ export const ProductProvider = ({ children }) => {
     [products]
   );
 
-  // Initial fetch
+  const filteredByPurpose = useMemo(() => {
+    if (!selectedPurpose) return products;
+    const needle = selectedPurpose.toLowerCase();
+    return products.filter((p) => (p.purpose || '').toLowerCase().includes(needle));
+  }, [products, selectedPurpose]);
+
+  // Initial load (Admin and other routes need products without visiting Home)
   useEffect(() => {
-    fetchProducts();
+    fetchProducts({});
   }, [fetchProducts]);
 
   const value = {
     products,
     featuredProducts,
+    filteredByPurpose,
+    selectedPurpose,
     loading: isLoading,
     isLoading,
     error,
     fetchProducts,
+    fetchProductsByPurpose,
     fetchProductById,
     addProduct,
     updateProduct,
