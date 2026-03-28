@@ -4,7 +4,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from extensions import db
 from models.order import Order, OrderItem
 from models.cart import Cart
-from utils.jwt_helper import login_required
+from utils.jwt_helper import login_required, admin_required
+from services.email_service import send_order_status_email
 
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/orders")
 
@@ -15,6 +16,60 @@ def get_orders(current_user_id):
     """Get all orders for the authenticated user"""
     orders = Order.query.filter_by(user_id=current_user_id).order_by(Order.created_at.desc()).all()
     return jsonify({"orders": [order.to_dict() for order in orders]}), 200
+
+
+@orders_bp.route("/admin/all", methods=["GET"])
+@admin_required
+def get_all_orders(current_user_id):
+    """Get all orders for admin (with optional status filter)"""
+    status_filter = request.args.get("status")
+    
+    query = Order.query.order_by(Order.created_at.desc())
+    
+    if status_filter and status_filter in ["pending", "processing", "completed", "cancelled"]:
+        query = query.filter_by(status=status_filter)
+    
+    orders = query.all()
+    return jsonify({"orders": [order.to_dict() for order in orders]}), 200
+
+
+@orders_bp.route("/admin/<int:order_id>/status", methods=["PUT"])
+@admin_required
+def update_order_status_admin(current_user_id, order_id):
+    """Admin endpoint to update order status"""
+    order = Order.query.get(order_id)
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+    
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "Request body must be JSON."}), 400
+    
+    new_status = data.get("status")
+    if new_status not in ["pending", "processing", "completed", "cancelled"]:
+        return jsonify({"error": "Invalid status. Must be one of: pending, processing, completed, cancelled."}), 400
+    
+    old_status = order.status
+    
+    # Prevent invalid status transitions
+    if old_status == "completed" and new_status != "cancelled":
+        return jsonify({"error": "Completed orders cannot be changed."}), 400
+    
+    order.status = new_status
+    db.session.commit()
+    
+    # Send email notification (don't fail if email fails)
+    try:
+        send_order_status_email(order, order.customer_email, order.customer_name, old_status, new_status)
+    except Exception as e:
+        # Log error but don't fail the request
+        import logging
+        logging.error(f"Failed to send email for order {order.order_number}: {str(e)}")
+    
+    return jsonify({
+        "order": order.to_dict(),
+        "message": f"Order status updated from {old_status} to {new_status}."
+    }), 200
 
 
 @orders_bp.route("/<int:order_id>", methods=["GET"])
@@ -118,6 +173,14 @@ def create_order(current_user_id):
         
         db.session.commit()
         
+        # Send confirmation email (don't fail if email fails)
+        try:
+            from services.email_service import send_order_status_email
+            send_order_status_email(order, order.customer_email, order.customer_name, None, "pending")
+        except Exception as e:
+            import logging
+            logging.error(f"Failed to send confirmation email for order {order.order_number}: {str(e)}")
+        
         return jsonify({
             "order": order.to_dict(),
             "message": "Order created successfully!"
@@ -131,7 +194,7 @@ def create_order(current_user_id):
 @orders_bp.route("/<int:order_id>/status", methods=["PUT"])
 @login_required
 def update_order_status(current_user_id, order_id):
-    """Update order status (for admin or user to cancel)"""
+    """Update order status (for user to cancel)"""
     order = Order.query.filter_by(id=order_id, user_id=current_user_id).first()
     if not order:
         return jsonify({"error": "Order not found."}), 404
@@ -144,10 +207,11 @@ def update_order_status(current_user_id, order_id):
     if new_status not in ["pending", "processing", "completed", "cancelled"]:
         return jsonify({"error": "Invalid status."}), 400
     
-    # Only allow cancellation for users, other statuses might be admin-only
+    # Only allow cancellation for users
     if new_status == "cancelled" and order.status not in ["pending", "processing"]:
         return jsonify({"error": "Order cannot be cancelled at this stage."}), 400
     
+    old_status = order.status
     order.status = new_status
     db.session.commit()
     
