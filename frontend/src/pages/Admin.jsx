@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { FaChartBar, FaPlus, FaCogs, FaStar, FaSignOutAlt, FaBars, FaTimes } from 'react-icons/fa';
+import { FaChartBar, FaPlus, FaCogs, FaStar, FaSignOutAlt, FaBars, FaTimes, FaBoxOpen } from 'react-icons/fa';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
 import Dashboard from '../components/features/admin/Dashboard';
 import AddProduct from '../components/features/admin/AddProduct';
 import CompleteYourSetup from '../components/features/admin/CompleteYourSetup';
 import FeaturedProducts from '../components/features/products/FeaturedProducts';
+import AdminOrders from './AdminOrders';
 import RevealSection from '../components/ui/RevealSection';
 import { useProducts } from '../context/ProductContext';
 import AdminRoute from '../components/features/admin/AdminRoute';
@@ -17,6 +18,7 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: FaChartBar },
+    { id: 'orders', label: 'Orders', icon: FaBoxOpen },
     { id: 'addProduct', label: 'Add New Product', icon: FaPlus },
     { id: 'completeSetup', label: 'Complete Your Setup', icon: FaCogs },
     { id: 'featuredProducts', label: 'Featured Products', icon: FaStar }
@@ -26,6 +28,8 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
     switch (activeView) {
       case 'dashboard':
         return <Dashboard />;
+      case 'orders':
+        return <AdminOrders onNavigateToHome={onNavigateToHome} />;
       case 'addProduct':
         return <AddProduct />;
       case 'completeSetup':
