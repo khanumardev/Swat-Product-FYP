@@ -5,8 +5,8 @@ import { fetchApi } from '../utils/api';
 export const ProductContext = createContext();
 
 const normalizeProduct = (p) => {
-  // Backend fields: image_url, featured, purpose
-  // Frontend components expect: image, isFeatured, plus optional rating/brand/tags fields.
+  // Backend fields: image_url, featured, purpose, complete_setup_items
+  // Frontend components expect: image, isFeatured, completeSetupItems
   const featured = !!(p?.featured ?? p?.isFeatured);
   const image = p?.image || p?.image_url || 'https://via.placeholder.com/600x600?text=Product';
 
@@ -27,7 +27,8 @@ const normalizeProduct = (p) => {
     rating: typeof p?.rating === 'number' ? p.rating : 0,
     ratingCount: typeof p?.ratingCount === 'number' ? p.ratingCount : 0,
     tags: Array.isArray(p?.tags) ? p.tags : [],
-    completeSetupItems: Array.isArray(p?.completeSetupItems) ? p.completeSetupItems : [],
+    // FIXED: Map backend field 'complete_setup_items' to frontend 'completeSetupItems'
+    completeSetupItems: Array.isArray(p?.complete_setup_items) ? p.complete_setup_items : [],
   };
 };
 
@@ -111,6 +112,12 @@ export const ProductProvider = ({ children }) => {
     const payload = { ...updates };
     if ('image' in payload && !('image_url' in payload)) payload.image_url = payload.image;
     if ('isFeatured' in payload && !('featured' in payload)) payload.featured = payload.isFeatured;
+    
+    // FIXED: Map frontend field to backend field name when sending to server
+    if ('completeSetupItems' in payload) {
+      payload.complete_setup_items = payload.completeSetupItems;
+      delete payload.completeSetupItems;
+    }
 
     const data = await fetchApi(`products/${productId}`, { method: 'PUT', body: payload });
     const updated = data?.product ? normalizeProduct(data.product) : null;
@@ -129,6 +136,53 @@ export const ProductProvider = ({ children }) => {
   const getProductById = useCallback((productId) => {
     return products.find((p) => String(p.id) === String(productId));
   }, [products]);
+
+  // Add Complete Setup Item to a product
+  const addCompleteSetupItem = useCallback(async (productId, setupItem) => {
+    // Get current product
+    const product = products.find(p => p.id === productId);
+    if (!product) {
+      throw new Error('Product not found');
+    }
+
+    // Get current setup items
+    const currentItems = product.completeSetupItems || [];
+    
+    // Check if already exists
+    if (currentItems.some(item => item.id === setupItem.id)) {
+      throw new Error('Item already in setup');
+    }
+
+    // Add new item
+    const updatedItems = [...currentItems, setupItem];
+    
+    // FIXED: Send to backend using the correct field name 'complete_setup_items'
+    await updateProduct(productId, { complete_setup_items: updatedItems });
+
+    // Ensure state is refreshed
+    await fetchProducts();
+
+    return true;
+  }, [products, updateProduct, fetchProducts]);
+
+  // Remove Complete Setup Item from a product
+  const removeCompleteSetupItem = useCallback(async (productId, setupItemId) => {
+    const product = products.find(p => p.id === productId);
+    if (!product) {
+      throw new Error('Product not found');
+    }
+
+    const currentItems = product.completeSetupItems || [];
+    const updatedItems = currentItems.filter(item => item.id !== setupItemId);
+
+    // FIXED: Send to backend using the correct field name 'complete_setup_items'
+    await updateProduct(productId, { complete_setup_items: updatedItems });
+
+    // Ensure state is refreshed
+    await fetchProducts();
+
+    return true;
+  }, [products, updateProduct, fetchProducts]);
 
   const featuredProducts = useMemo(
     () => products.filter((p) => !!(p.featured ?? p.isFeatured)),
@@ -162,6 +216,8 @@ export const ProductProvider = ({ children }) => {
     deleteProduct,
     getProductById,
     getFeaturedProducts: () => featuredProducts,
+    addCompleteSetupItem,
+    removeCompleteSetupItem,
   };
 
   return (

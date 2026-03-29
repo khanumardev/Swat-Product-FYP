@@ -162,6 +162,14 @@ def update_product(product_id, current_user_id):
     if "featured" in data:
         product.featured = _parse_bool(data.get("featured"))
 
+    # NEW: Handle complete_setup_items (related products for "Complete Your Setup")
+    if "complete_setup_items" in data:
+        complete_setup_items = data.get("complete_setup_items")
+        if isinstance(complete_setup_items, list):
+            product.complete_setup_items = complete_setup_items
+        else:
+            return jsonify({"error": "complete_setup_items must be a list."}), 400
+
     try:
         db.session.commit()
     except SQLAlchemyError:
@@ -187,4 +195,3 @@ def delete_product(product_id, current_user_id):
         return jsonify({"error": "Could not delete product. Please try again."}), 500
 
     return jsonify({"message": "Product deleted successfully."}), 200
-

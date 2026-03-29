@@ -6,9 +6,10 @@ import ProductCard from '../components/features/products/ProductCard';
 import Chatbot from '../components/features/chatbot/Chatbot';
 import RevealSection from '../components/ui/RevealSection';
 import { useCart } from '../context/CartContext';
+import { useProducts } from '../context/ProductContext';
 
-const ProductDetails = ({ 
-  selectedProduct,
+const ProductDetails = ({
+  selectedProduct: propSelectedProduct,
   wishlist,
   onNavigateToHome,
   onAddToWishlist,
@@ -27,9 +28,15 @@ const ProductDetails = ({
   onBack
 }) => {
   const { addToCart, addingProductId, lineForProductId } = useCart();
+  const { products, getProductById } = useProducts(); // Get all products from context
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [qty, setQty] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState([]);
+
+  // Get the latest product data from context (ensures we have completeSetupItems)
+  const selectedProduct = propSelectedProduct
+    ? getProductById(propSelectedProduct.id) || propSelectedProduct
+    : null;
 
   // Scroll to top when product changes
   useEffect(() => {
@@ -38,11 +45,18 @@ const ProductDetails = ({
 
   useEffect(() => {
     if (selectedProduct) {
+      console.log('=== ProductDetails Debug ===');
+      console.log('Product name:', selectedProduct?.name);
+      console.log('completeSetupItems from product:', selectedProduct?.completeSetupItems);
+      console.log('complete_setup_items from product (raw):', selectedProduct?.complete_setup_items);
+      console.log('All product keys:', Object.keys(selectedProduct || {}));
+
       setIsWishlisted(wishlist.some(item => item.id === selectedProduct.id));
       setQty(1);
-      
+
       // Get related products from completeSetupItems
       const related = selectedProduct.completeSetupItems || [];
+      console.log('Related products count:', related.length);
       setRelatedProducts(related.slice(0, 4));
     }
   }, [selectedProduct, wishlist]);
@@ -70,20 +84,20 @@ const ProductDetails = ({
     const stars = [];
     const fullStars = Math.floor(rating);
     const hasHalfStar = rating % 1 >= 0.5;
-    
+
     for (let i = 0; i < fullStars; i++) {
       stars.push(<FaStar key={i} className="text-yellow-400" />);
     }
-    
+
     if (hasHalfStar) {
       stars.push(<FaStarHalfAlt key="half" className="text-yellow-400" />);
     }
-    
+
     const emptyStars = 5 - stars.length;
     for (let i = 0; i < emptyStars; i++) {
       stars.push(<FaStar key={`empty-${i}`} className="text-gray-400" />);
     }
-    
+
     return stars;
   };
 
@@ -117,7 +131,7 @@ const ProductDetails = ({
       </div>
 
       {/* Header */}
-      <Header 
+      <Header
         cartCount={cartCount}
         wishlistCount={wishlistCount}
         onLogout={onLogout}
@@ -149,8 +163,8 @@ const ProductDetails = ({
               {/* Product Image */}
               <div className="flex items-center justify-center">
                 <div className="relative w-full aspect-square bg-gray-800/50 rounded-2xl overflow-hidden border border-gray-700/30 group">
-                  <img 
-                    src={selectedProduct.image || selectedProduct.image_url} 
+                  <img
+                    src={selectedProduct.image || selectedProduct.image_url}
                     alt={selectedProduct.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
@@ -210,8 +224,8 @@ const ProductDetails = ({
                   <p className="text-gray-400 text-sm mb-3">Brand: <span className="text-white font-semibold">{selectedProduct.brand || '—'}</span></p>
                   <div className="flex flex-wrap gap-2">
                     {(selectedProduct.tags || []).map(tag => (
-                      <span 
-                        key={tag} 
+                      <span
+                        key={tag}
                         className="px-3 py-1 bg-gray-700/50 text-gray-300 text-sm rounded-full border border-gray-600/50"
                       >
                         {tag}
@@ -242,7 +256,7 @@ const ProductDetails = ({
                         +
                       </button>
                     </div>
-                    <button 
+                    <button
                       type="button"
                       onClick={handleAddToCart}
                       disabled={adding || (typeof selectedProduct.stock === 'number' && selectedProduct.stock < 1)}
@@ -265,7 +279,7 @@ const ProductDetails = ({
                         </>
                       )}
                     </button>
-                    <button 
+                    <button
                       onClick={handleWishlistClick}
                       className={`py-4 px-6 rounded-lg font-semibold transition-all duration-300 flex items-center justify-center gap-2 text-lg border-2 ${isWishlisted ? 'bg-red-500/20 border-red-500 text-red-400 hover:bg-red-500/30' : 'bg-gray-800/50 border-gray-700 text-gray-300 hover:border-red-500 hover:text-red-400 hover:bg-gray-800'}`}
                     >
@@ -346,10 +360,10 @@ const ProductDetails = ({
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         className="fixed bottom-28 right-8 z-40 bg-gradient-to-r from-gray-800 to-gray-900 text-white p-3 rounded-full shadow-2xl hover:shadow-3xl hover:scale-110 transition-all duration-300 border border-gray-700/50 hidden md:flex items-center justify-center group"
       >
-        <svg 
-          className="w-6 h-6 group-hover:-translate-y-1 transition-transform" 
-          fill="none" 
-          stroke="currentColor" 
+        <svg
+          className="w-6 h-6 group-hover:-translate-y-1 transition-transform"
+          fill="none"
+          stroke="currentColor"
           viewBox="0 0 24 24"
         >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
