@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { FaPlus, FaTrash, FaArrowRight } from 'react-icons/fa';
+import { FaPlus, FaTrash } from 'react-icons/fa';
 import { useProducts } from '../../../context/ProductContext';
 
 const CompleteYourSetup = () => {
-  const { products, addCompleteSetupItem, removeCompleteSetupItem } = useProducts();
+  const { products, addCompleteSetupItem, removeCompleteSetupItem, fetchProducts } = useProducts();
   const [selectedMainProduct, setSelectedMainProduct] = useState(null);
   const [formData, setFormData] = useState({
     relatedProductId: ''
@@ -11,7 +11,7 @@ const CompleteYourSetup = () => {
   const [message, setMessage] = useState('');
 
   const mainProduct = selectedMainProduct ? products.find(p => p.id === selectedMainProduct) : null;
-  const availableRelatedProducts = products.filter(p => p.id !== selectedMainProduct);
+  const currentSetupItems = mainProduct?.completeSetupItems || [];
 
   const handleSelectMainProduct = (productId) => {
     setSelectedMainProduct(productId);
@@ -19,47 +19,79 @@ const CompleteYourSetup = () => {
     setMessage('');
   };
 
-  const handleAddRelated = (e) => {
+  const handleAddRelated = async (e) => {
     e.preventDefault();
-
+  
     if (!selectedMainProduct) {
       setMessage('Please select a main product first');
       return;
     }
-
+  
     if (!formData.relatedProductId) {
       setMessage('Please select a related product');
       return;
     }
-
-    const relatedProduct = products.find(p => p.id === formData.relatedProductId);
+  
+    const relatedProduct = products.find(p => p.id === parseInt(formData.relatedProductId));
     if (!relatedProduct) {
       setMessage('Invalid product selected');
       return;
     }
-
+  
     // Check if already added
-    if (mainProduct.completeSetupItems.some(item => item.id === relatedProduct.id)) {
+    if (currentSetupItems.some(item => item.id === relatedProduct.id)) {
       setMessage('This product is already in the setup');
       return;
     }
-
+  
+    console.log('Adding setup item:', {
+      mainProductId: selectedMainProduct,
+      mainProductName: mainProduct?.name,
+      setupItem: {
+        id: relatedProduct.id,
+        name: relatedProduct.name,
+        price: relatedProduct.price
+      }
+    });
+  
     try {
-      addCompleteSetupItem(selectedMainProduct, {
+      await addCompleteSetupItem(selectedMainProduct, {
         id: relatedProduct.id,
         name: relatedProduct.name,
         price: relatedProduct.price,
         stock: relatedProduct.stock,
-        image: relatedProduct.image,
+        image: relatedProduct.image_url || 'https://via.placeholder.com/100',
         category: relatedProduct.category
       });
+      
+      // Refresh the product list
+      await fetchProducts();
+      
+      // Log the current product state after adding
+      const updatedProduct = products.find(p => p.id === selectedMainProduct);
+      console.log('After adding - Product setup items:', updatedProduct?.completeSetupItems);
+      
       setMessage('Product added to setup!');
       setFormData({ relatedProductId: '' });
       setTimeout(() => setMessage(''), 3000);
     } catch (error) {
-      setMessage('Error adding product to setup');
+      console.error('Error adding setup item:', error);
+      setMessage(error?.message || 'Error adding product to setup');
     }
   };
+
+  const handleRemoveRelated = async (itemId) => {
+    try {
+      await removeCompleteSetupItem(selectedMainProduct, itemId);
+      await fetchProducts();
+      setMessage('Item removed from setup');
+      setTimeout(() => setMessage(''), 2000);
+    } catch (error) {
+      setMessage('Error removing item');
+    }
+  };
+
+  const availableRelatedProducts = products.filter(p => p.id !== selectedMainProduct);
 
   return (
     <div className="w-full max-w-6xl">
@@ -77,7 +109,7 @@ const CompleteYourSetup = () => {
               Select Main Product
             </h3>
 
-            <div className="space-y-3">
+            <div className="space-y-3 max-h-[400px] overflow-y-auto">
               {products.map(product => (
                 <button
                   key={product.id}
@@ -89,9 +121,10 @@ const CompleteYourSetup = () => {
                   }`}
                 >
                   <img
-                    src={product.image}
+                    src={product.image_url || 'https://via.placeholder.com/100'}
                     alt={product.name}
                     className="w-12 h-12 rounded object-cover"
+                    onError={(e) => { e.target.src = 'https://via.placeholder.com/100'; }}
                   />
                   <div className="flex-1">
                     <p className="text-white font-semibold">{product.name}</p>
@@ -115,7 +148,7 @@ const CompleteYourSetup = () => {
             {mainProduct ? (
               <div className="space-y-4">
                 {message && (
-                  <div className={`p-3 rounded-lg text-sm ${message.includes('Error') ? 'bg-red-500/20 text-red-400' : 'bg-green-500/20 text-green-400'}`}>
+                  <div className={`p-3 rounded-lg text-sm ${message.includes('Error') || message.includes('already') ? 'bg-red-500/20 text-red-400' : 'bg-green-500/20 text-green-400'}`}>
                     {message}
                   </div>
                 )}
@@ -130,7 +163,7 @@ const CompleteYourSetup = () => {
                     <option value="">Select a product...</option>
                     {availableRelatedProducts.map(product => (
                       <option key={product.id} value={product.id} className="bg-gray-800">
-                        {product.name}
+                        {product.name} - Rs. {product.price}
                       </option>
                     ))}
                   </select>
@@ -156,12 +189,12 @@ const CompleteYourSetup = () => {
         <div className="mt-8">
           <div className="bg-gray-800/50 rounded-2xl border border-gray-700/50 p-6">
             <h3 className="text-xl font-bold text-white mb-4">
-              {mainProduct.name}'s Setup Items ({mainProduct.completeSetupItems.length})
+              {mainProduct.name}'s Setup Items ({currentSetupItems.length})
             </h3>
 
-            {mainProduct.completeSetupItems.length > 0 ? (
+            {currentSetupItems.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {mainProduct.completeSetupItems.map(item => (
+                {currentSetupItems.map(item => (
                   <div
                     key={item.id}
                     className="bg-gray-700/50 rounded-lg p-4 border border-gray-600 hover:border-orange-500/50 transition-all"
@@ -171,14 +204,16 @@ const CompleteYourSetup = () => {
                         src={item.image}
                         alt={item.name}
                         className="w-16 h-16 rounded object-cover"
+                        onError={(e) => { e.target.src = 'https://via.placeholder.com/100'; }}
                       />
                       <div className="flex-1">
                         <p className="text-white font-semibold">{item.name}</p>
+                        <p className="text-gray-400 text-sm">{item.category}</p>
                         <p className="text-orange-400 font-bold">Rs. {item.price.toLocaleString()}</p>
                       </div>
                     </div>
                     <button
-                      onClick={() => removeCompleteSetupItem(selectedMainProduct, item.id)}
+                      onClick={() => handleRemoveRelated(item.id)}
                       className="w-full px-3 py-2 bg-red-500/20 text-red-400 rounded hover:bg-red-500/30 transition-colors text-sm font-medium flex items-center justify-center gap-2"
                     >
                       <FaTrash className="text-xs" />

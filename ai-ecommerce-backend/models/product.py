@@ -20,6 +20,8 @@ class Product(db.Model):
     stock = db.Column(db.Integer, default=0)
     featured = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    # Add this new field for storing setup items (related products)
+    complete_setup_items = db.Column(db.JSON, default=list)  # Stores list of related product objects
 
     def to_dict(self):
         """Return a serializable representation of the product."""
@@ -34,5 +36,5 @@ class Product(db.Model):
             "stock": self.stock,
             "featured": self.featured,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+            "complete_setup_items": self.complete_setup_items or [],
         }
-
