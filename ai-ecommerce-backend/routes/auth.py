@@ -2,6 +2,8 @@ from flask import Blueprint, request, jsonify, current_app
 from services.auth_service import register_user, login_user, google_login
 from utils.jwt_helper import login_required
 from models.user import User
+from utils.password import verify_password
+from utils.jwt_helper import create_jwt_token
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -48,15 +50,17 @@ def register():
 
 
 # ─────────────────────────────────────────────
-# POST /api/auth/login
+# POST /api/auth/login (UPDATED - supports email OR username)
 # ─────────────────────────────────────────────
 @auth_bp.route("/login", methods=["POST"])
 def login():
     """
-    Log in an existing user.
+    Log in an existing user using email OR username.
 
     Request body (JSON):
-        { "email": "...", "password": "..." }
+        { "identifier": "email or username", "password": "..." }
+        OR
+        { "email": "...", "password": "..." }  (backward compatible)
 
     Returns:
         200 → { token, user }
@@ -67,17 +71,34 @@ def login():
     if not data:
         return jsonify({"error": "Request body must be JSON."}), 400
 
-    email = (data.get("email") or "").strip().lower()
+    # Support both "identifier" and "email" field names
+    identifier = (data.get("identifier") or data.get("email") or "").strip().lower()
     password = (data.get("password") or "").strip()
 
-    if not email or not password:
-        return jsonify({"error": "Email and password are required."}), 400
+    if not identifier or not password:
+        return jsonify({"error": "Email/Username and password are required."}), 400
 
-    try:
-        result = login_user(email, password)
-        return jsonify(result), 200
-    except ValueError as e:
-        return jsonify({"error": str(e)}), 401
+    # Try to find user by email first
+    user = User.query.filter_by(email=identifier).first()
+    
+    # If not found by email, try by username
+    if not user:
+        user = User.query.filter_by(username=identifier).first()
+    
+    if not user:
+        return jsonify({"error": "Invalid credentials."}), 401
+
+    # Verify password
+    if not verify_password(password, user.password):
+        return jsonify({"error": "Invalid credentials."}), 401
+
+    # Generate token
+    token = create_jwt_token(user.id, user.email)
+
+    return jsonify({
+        "token": token,
+        "user": user.to_dict()
+    }), 200
 
 
 # ─────────────────────────────────────────────
@@ -138,3 +159,4 @@ def get_current_user(current_user_id):
     if not user:
         return jsonify({"error": "User not found."}), 404
     return jsonify({"user": user.to_dict()}), 200
+    
