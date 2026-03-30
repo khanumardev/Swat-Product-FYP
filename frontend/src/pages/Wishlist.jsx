@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FaArrowLeft, FaHeart, FaShoppingCart, FaTimes } from 'react-icons/fa';
+import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import Header from '../components/layout/Header';
 import RevealSection from '../components/ui/RevealSection';
 import { Storage } from '../utils/storage';
@@ -14,8 +16,9 @@ const Wishlist = ({
   onLogout
 }) => {
   const { addToCart, totalItemCount } = useCart();
+  const { showToast } = useToast();
+  const { confirm } = useConfirm();
   const [wishlist, setWishlist] = useState([]);
-  const [notification, setNotification] = useState(null);
 
   // Load wishlist from storage on mount and listen for changes
   useEffect(() => {
@@ -32,10 +35,20 @@ const Wishlist = ({
     return () => window.removeEventListener('storage', loadWishlist);
   }, []);
 
-  const removeFromWishlist = (id) => {
-    const updatedWishlist = wishlist.filter(item => item.id !== id);
+  const removeFromWishlist = async (item) => {
+    const userConfirmed = await confirm({
+      title: 'Remove from Wishlist',
+      message: `Are you sure you want to remove "${item.name}" from your wishlist?`,
+      confirmText: 'Yes, Remove',
+      type: 'danger'
+    });
+
+    if (!userConfirmed) return;
+
+    const updatedWishlist = wishlist.filter(wi => wi.id !== item.id);
     setWishlist(updatedWishlist);
     Storage.setWishlist(updatedWishlist);
+    showToast({ type: 'success', message: 'Item removed from wishlist' });
   };
 
   const moveToCart = async (item) => {
@@ -45,10 +58,9 @@ const Wishlist = ({
       setWishlist(updatedWishlist);
       Storage.setWishlist(updatedWishlist);
       window.dispatchEvent(new Event('wishlistUpdated'));
-      setNotification(`${item.name} added to cart!`);
-      setTimeout(() => setNotification(null), 3000);
+      showToast({ type: 'success', message: `${item.name} added to cart!` });
     } catch (e) {
-      alert(e?.message || 'Could not add to cart.');
+      showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
     }
   };
 
@@ -85,17 +97,7 @@ useEffect(() => {
         onAboutOpen={onNavigateToAbout}
       />
 
-      {/* Custom Notification */}
-      {notification && (
-        <div className="fixed top-6 left-1/2 transform -translate-x-1/2 z-[100] w-full max-w-md px-4 animate-slide-down">
-          <div className="bg-green-500/90 backdrop-blur-md text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 border border-green-400/30">
-            <div className="bg-white/20 p-2 rounded-full">
-              <FaShoppingCart className="text-white" />
-            </div>
-            <p className="font-semibold">{notification}</p>
-          </div>
-        </div>
-      )}
+      {/* Header wrapper */}
       
       <div className="container mx-auto px-4 py-8">
         <RevealSection>
@@ -155,7 +157,7 @@ useEffect(() => {
                           className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                         />
                         <button
-                          onClick={() => removeFromWishlist(item.id)}
+                          onClick={() => removeFromWishlist(item)}
                           className="absolute top-3 right-3 bg-gray-900/80 hover:bg-red-500 text-white w-8 h-8 rounded-full flex items-center justify-center transition-colors"
                         >
                           <FaTimes />

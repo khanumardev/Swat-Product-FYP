@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
 import { FaPlus, FaTrash } from 'react-icons/fa';
 import { useProducts } from '../../../context/ProductContext';
+import { useConfirm } from '../../../context/ConfirmContext';
+import { useToast } from '../../../context/ToastContext';
 
 const CompleteYourSetup = () => {
   const { products, addCompleteSetupItem, removeCompleteSetupItem, fetchProducts } = useProducts();
+  const { confirm } = useConfirm();
+  const { showToast } = useToast();
   const [selectedMainProduct, setSelectedMainProduct] = useState(null);
   const [formData, setFormData] = useState({
     relatedProductId: ''
@@ -80,14 +84,22 @@ const CompleteYourSetup = () => {
     }
   };
 
-  const handleRemoveRelated = async (itemId) => {
+  const handleRemoveRelated = async (item) => {
+    const userConfirmed = await confirm({
+      title: 'Remove Setup Item',
+      message: `Are you sure you want to remove "${item.name}" from this setup?`,
+      confirmText: 'Yes, Remove',
+      type: 'danger'
+    });
+
+    if (!userConfirmed) return;
+
     try {
-      await removeCompleteSetupItem(selectedMainProduct, itemId);
+      await removeCompleteSetupItem(selectedMainProduct, item.id);
       await fetchProducts();
-      setMessage('Item removed from setup');
-      setTimeout(() => setMessage(''), 2000);
+      showToast({ type: 'success', message: 'Item removed from setup' });
     } catch (error) {
-      setMessage('Error removing item');
+      showToast({ type: 'error', message: 'Error removing item' });
     }
   };
 
@@ -213,7 +225,7 @@ const CompleteYourSetup = () => {
                       </div>
                     </div>
                     <button
-                      onClick={() => handleRemoveRelated(item.id)}
+                      onClick={() => handleRemoveRelated(item)}
                       className="w-full px-3 py-2 bg-red-500/20 text-red-400 rounded hover:bg-red-500/30 transition-colors text-sm font-medium flex items-center justify-center gap-2"
                     >
                       <FaTrash className="text-xs" />

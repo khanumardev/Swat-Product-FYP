@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaGoogle, FaFacebookF, FaArrowRight } from 'react-icons/fa';
 import RevealSection from '../components/ui/RevealSection';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
-const Login = ({ onNavigateToSignup, onLoginSuccess }) => {
+const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword }) => {
   const { login, googleLogin } = useAuth();
+  const { showToast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -109,7 +111,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess }) => {
           onLoginSuccess(false); // Pass isAdmin = false
         }
       } catch (e) {
-        alert(e?.message || "Invalid Email or Password");
+        showToast({ type: 'error', message: e?.message || "Invalid Email or Password" });
         setIsLoading(false);
         return;
       }
@@ -126,20 +128,22 @@ const Login = ({ onNavigateToSignup, onLoginSuccess }) => {
         if (onLoginSuccess) onLoginSuccess(false);
       })
       .catch((e) => {
-        alert(e?.message || "Google login failed");
+        showToast({ type: 'error', message: e?.message || "Google login failed" });
       })
       .finally(() => setIsLoading(false));
   };
 
   const handleFacebookLogin = (e) => {
     e.preventDefault();
-    alert('Facebook login coming soon!');
+    showToast({ type: 'info', message: 'Facebook login coming soon!' });
   };
 
-  // Forgot password handler
+  // Forgot password handler - Navigate to Forgot Password page
   const handleForgotPassword = (e) => {
     e.preventDefault();
-    alert('Forgot password functionality coming soon!');
+    if (onNavigateToForgotPassword) {
+      onNavigateToForgotPassword();
+    }
   };
 
   // Create account handler

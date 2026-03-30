@@ -12,11 +12,14 @@ import AdminLogin from '../pages/AdminLogin';
 import AboutUs from '../pages/AboutUs';
 import OrderHistory from '../pages/OrderHistory';
 import OrderDetails from '../pages/OrderDetails';
+import ForgotPassword from '../pages/ForgotPassword';  // Add this import
 import { Storage } from '../utils/storage';
 import { useCart } from '../context/CartContext';
+import { useToast } from '../context/ToastContext';
 
 const App = () => {
   const { totalItemCount, addToCart: addToCartApi } = useCart();
+  const { showToast } = useToast();
   const [currentPage, setCurrentPage] = useState('login');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -79,6 +82,7 @@ const App = () => {
     setIsAdmin(false);
   };
   const navigateToSignup = () => setCurrentPage('signup');
+  const navigateToForgotPassword = () => setCurrentPage('forgot-password');  // Add this
   const navigateToProfile = () => setCurrentPage('profile');
   const navigateToHistory = () => setCurrentPage('history');
   const navigateToOrderHistory = () => {
@@ -188,7 +192,7 @@ const App = () => {
       await addToCartApi(product.id, 1);
       removeFromWishlist(product.id);
     } catch (e) {
-      alert(e?.message || 'Could not add to cart.');
+      showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
     }
   };
 
@@ -208,7 +212,7 @@ const App = () => {
     );
   }
 
-  // If not authenticated, only show login/signup
+  // If not authenticated, only show login/signup/forgot-password
   if (!isAuthenticated) {
     if (currentPage === 'signup') {
       return <Signup 
@@ -224,9 +228,16 @@ const App = () => {
       />;
     }
 
+    if (currentPage === 'forgot-password') {
+      return <ForgotPassword 
+        onNavigateToLogin={navigateToLogin}
+      />;
+    }
+
     return <Login 
       onNavigateToSignup={navigateToSignup} 
       onLoginSuccess={handleLogin}
+      onNavigateToForgotPassword={navigateToForgotPassword}  // Add this
     />;
   }
 

@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { FaShoppingCart, FaPlus, FaStar } from 'react-icons/fa';
 import { useCart } from '../../../context/CartContext';
+import { useToast } from '../../../context/ToastContext';
 
 const CompleteSetup = ({ selectedProduct, products, onAddToCart }) => {
   const { addToCart } = useCart();
+  const { showToast } = useToast();
   const [accessories, setAccessories] = useState([]);
 
   useEffect(() => {
@@ -86,7 +88,7 @@ const CompleteSetup = ({ selectedProduct, products, onAddToCart }) => {
                     try {
                       await addToCart(accessory.id, 1);
                     } catch (e) {
-                      alert(e?.message || 'Could not add to cart.');
+                      showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
                     }
                   }}
                   className="px-4 py-2 bg-gradient-to-r from-orange-500 to-pink-500 text-white rounded-lg hover:scale-105 transition-transform flex items-center gap-2"

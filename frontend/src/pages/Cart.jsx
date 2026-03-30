@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { FaArrowLeft, FaTrash, FaPlus, FaMinus, FaCreditCard, FaEraser, FaWallet } from 'react-icons/fa';
+import { useToast } from '../context/ToastContext';
 import Header from '../components/layout/Header';
 import RevealSection from '../components/ui/RevealSection';
 import { Storage } from '../utils/storage';
 import { useCart } from '../context/CartContext';
+import { useConfirm } from '../context/ConfirmContext';
 import MockPaymentModal from '../components/ui/MockPaymentModal';
 
 const Cart = ({ 
@@ -25,6 +27,8 @@ const Cart = ({
     totalPrice,
     totalItemCount,
   } = useCart();
+  const { showToast } = useToast();
+  const { confirm } = useConfirm();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [pendingOrderData, setPendingOrderData] = useState(null);
   const [checkoutStep, setCheckoutStep] = useState('cart');
@@ -47,12 +51,21 @@ const Cart = ({
   const changeQty = async (line, delta) => {
     const next = line.quantity + delta;
     if (next < 1) {
-      if (!window.confirm('Remove this item from your cart?')) return;
+      // Replace confirm with custom modal
+      const userConfirmed = await confirm({
+        title: 'Remove Item',
+        message: 'Are you sure you want to remove this item from your cart?',
+        confirmText: 'Yes, Remove',
+        type: 'danger'
+      });
+      if (!userConfirmed) return;
+      
       setPendingLineId(line.id);
       try {
         await removeFromCart(line.id);
+        showToast({ type: 'success', message: 'Item removed from cart' });
       } catch (e) {
-        alert(e?.message || 'Could not remove item.');
+        showToast({ type: 'error', message: e?.message || 'Could not remove item.' });
       } finally {
         setPendingLineId(null);
       }
@@ -62,19 +75,27 @@ const Cart = ({
     try {
       await updateQuantity(line.id, next);
     } catch (e) {
-      alert(e?.message || 'Could not update quantity.');
+      showToast({ type: 'error', message: e?.message || 'Could not update quantity.' });
     } finally {
       setPendingLineId(null);
     }
   };
 
   const handleRemoveLine = async (line) => {
-    if (!window.confirm(`Remove "${productOf(line).name}" from your cart?`)) return;
+    const userConfirmed = await confirm({
+      title: 'Remove Product',
+      message: `Are you sure you want to remove "${productOf(line).name}" from your cart?`,
+      confirmText: 'Yes, Remove',
+      type: 'danger'
+    });
+    if (!userConfirmed) return;
+    
     setPendingLineId(line.id);
     try {
       await removeFromCart(line.id);
+      showToast({ type: 'success', message: 'Item removed from cart' });
     } catch (e) {
-      alert(e?.message || 'Could not remove item.');
+      showToast({ type: 'error', message: e?.message || 'Could not remove item.' });
     } finally {
       setPendingLineId(null);
     }
@@ -82,15 +103,24 @@ const Cart = ({
 
   const clearCart = async () => {
     if (!items.length) return;
-    if (!window.confirm('Remove all items from your cart?')) return;
+    
+    const userConfirmed = await confirm({
+      title: 'Clear Cart',
+      message: 'Are you sure you want to remove all items from your cart? This action cannot be undone.',
+      confirmText: 'Yes, Clear All',
+      type: 'danger'
+    });
+    if (!userConfirmed) return;
+    
     setClearing(true);
     try {
       const copy = [...items];
       for (const line of copy) {
         await removeFromCart(line.id);
       }
+      showToast({ type: 'success', message: 'Cart cleared successfully' });
     } catch (e) {
-      alert(e?.message || 'Could not clear cart.');
+      showToast({ type: 'error', message: e?.message || 'Could not clear cart.' });
       await fetchCart();
     } finally {
       setClearing(false);
@@ -99,7 +129,7 @@ const Cart = ({
 
   const handleCheckout = () => {
     if (items.length === 0) {
-      alert('Your cart is empty!');
+      showToast({ type: 'warning', message: 'Your cart is empty!' });
       return;
     }
     setCheckoutStep('checkout');
@@ -112,7 +142,7 @@ const Cart = ({
     try {
       const token = localStorage.getItem('token');
       if (!token) {
-        alert('Please login to continue');
+        showToast({ type: 'warning', message: 'Please login to continue' });
         onNavigateToHome();
         return;
       }
@@ -137,13 +167,14 @@ const Cart = ({
       if (response.ok) {
         // Refresh cart after successful order
         await fetchCart();
+        showToast({ type: 'success', message: 'Order placed successfully!' });
         setCheckoutStep('success');
       } else {
-        alert(data.error || 'Failed to create order. Please try again.');
+        showToast({ type: 'error', message: data.error || 'Failed to create order. Please try again.' });
       }
     } catch (error) {
       console.error('Order creation error:', error);
-      alert('Network error. Please check your connection and try again.');
+      showToast({ type: 'error', message: 'Network error. Please check your connection and try again.' });
     } finally {
       setClearing(false);
     }
@@ -154,13 +185,13 @@ const Cart = ({
     e.preventDefault();
     
     if (!checkoutData.name || !checkoutData.email || !checkoutData.phone || !checkoutData.address) {
-      alert('Please fill all required fields');
+      showToast({ type: 'warning', message: 'Please fill all required fields' });
       return;
     }
 
     const token = localStorage.getItem('token');
     if (!token) {
-      alert('Please login to continue');
+      showToast({ type: 'warning', message: 'Please login to continue' });
       onNavigateToHome();
       return;
     }
