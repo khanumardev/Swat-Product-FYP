@@ -11,6 +11,7 @@ from routes.cart import cart_bp
 from routes.orders import orders_bp
 from routes.wishlist import wishlist_bp
 from routes.user import user_bp
+from routes.admin import admin_bp
 # Initialize Mail globally
 mail = Mail()
 
@@ -66,6 +67,7 @@ def create_app(config_class=DevelopmentConfig):
     app.register_blueprint(orders_bp)
     app.register_blueprint(wishlist_bp) 
     app.register_blueprint(user_bp)      
+    app.register_blueprint(admin_bp)
     # ── Health-check route ───────────────────────────────────
     @app.route("/api/health", methods=["GET"])
     def health():

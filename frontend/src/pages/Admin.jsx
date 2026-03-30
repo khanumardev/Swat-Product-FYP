@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaChartBar, FaPlus, FaCogs, FaStar, FaSignOutAlt, FaBars, FaTimes, FaBoxOpen } from 'react-icons/fa';
+import { FaChartBar, FaPlus, FaCogs, FaStar, FaSignOutAlt, FaBars, FaTimes, FaBoxOpen, FaCog } from 'react-icons/fa';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
 import Dashboard from '../components/features/admin/Dashboard';
@@ -10,6 +10,7 @@ import AdminOrders from './AdminOrders';
 import RevealSection from '../components/ui/RevealSection';
 import { useProducts } from '../context/ProductContext';
 import AdminRoute from '../components/features/admin/AdminRoute';
+import AdminSettings from './AdminSettings';
 
 const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
   const { products, isLoading, error } = useProducts();
@@ -21,7 +22,8 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
     { id: 'orders', label: 'Orders', icon: FaBoxOpen },
     { id: 'addProduct', label: 'Add New Product', icon: FaPlus },
     { id: 'completeSetup', label: 'Complete Your Setup', icon: FaCogs },
-    { id: 'featuredProducts', label: 'Featured Products', icon: FaStar }
+    { id: 'featuredProducts', label: 'Featured Products', icon: FaStar },
+    { id: 'settings', label: 'Settings', icon: FaCog }
   ];
 
   const renderView = () => {
@@ -44,6 +46,8 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
             isAdmin={true}
           />
         );
+      case 'settings':
+        return <AdminSettings onLogout={onLogout} />;
       default:
         return <Dashboard />;
     }

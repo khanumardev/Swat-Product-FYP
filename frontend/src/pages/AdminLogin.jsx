@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { FaUserShield, FaLock, FaEye, FaEyeSlash, FaArrowRight } from 'react-icons/fa';
 import RevealSection from '../components/ui/RevealSection';
 import { useAuth } from '../context/AuthContext';
@@ -9,15 +9,13 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
-    username: 'admin@example.com',
+    identifier: 'admin@example.com',  // Changed from 'username' to 'identifier'
     password: 'admin123'
   });
   const [errors, setErrors] = useState({
-    username: '',
+    identifier: '',
     password: ''
   });
-
-
 
   const togglePasswordVisibility = () => {
     setShowPassword(!showPassword);
@@ -37,10 +35,10 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
     setIsLoading(true);
 
     let isValid = true;
-    const newErrors = { username: '', password: '' };
+    const newErrors = { identifier: '', password: '' };
 
-    if (!formData.username) {
-      newErrors.username = 'Admin username is required';
+    if (!formData.identifier) {
+      newErrors.identifier = 'Email or Username is required';
       isValid = false;
     }
 
@@ -56,11 +54,12 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
     }
 
     try {
-      await login(formData.username, formData.password);
+      // Use identifier (can be email OR username)
+      await login(formData.identifier, formData.password);
+      
       // user may not be updated synchronously; check via localStorage auth flag + admin flag from token hydration
       const isAdmin = (user && user.is_admin) || false;
       if (!isAdmin) {
-        // If not admin, block access.
         Storage.setAdmin(false);
         alert("This account is not an admin.");
         setIsLoading(false);
@@ -69,7 +68,7 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
       Storage.setAdmin(true);
       if (onLoginSuccess) onLoginSuccess(true);
     } catch (e) {
-      alert(e?.message || "Invalid Admin Username or Password");
+      alert(e?.message || "Invalid Email/Username or Password");
       setIsLoading(false);
       return;
     }
@@ -100,22 +99,22 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
             
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                Admin username
+                Email or Username
               </label>
               <div className="relative">
                 <FaUserShield className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
-                  name="username"
-                  value={formData.username}
+                  name="identifier"
+                  value={formData.identifier}
                   onChange={handleInputChange}
-                  placeholder="Admin username"
+                  placeholder="admin@example.com or admin"
                   className="w-full pl-10 pr-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                   required
                 />
               </div>
-              {errors.username && (
-                <p className="mt-1 text-sm text-red-400">{errors.username}</p>
+              {errors.identifier && (
+                <p className="mt-1 text-sm text-red-400">{errors.identifier}</p>
               )}
             </div>
 

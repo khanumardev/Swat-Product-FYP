@@ -49,10 +49,11 @@ export function AuthProvider({ children }) {
     return data;
   }, [loadMe]);
 
-  const login = useCallback(async (email, password) => {
+  // UPDATED: Support both email AND username for login
+  const login = useCallback(async (identifier, password) => {
     const data = await fetchApi("auth/login", {
       method: "POST",
-      body: { email, password },
+      body: { identifier, password },
     });
     setAuthToken(data?.token);
     Storage.setAuthenticated(true);
@@ -99,4 +100,3 @@ export function useAuth() {
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }
-
