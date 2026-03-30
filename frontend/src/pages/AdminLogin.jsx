@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { FaUserShield, FaLock, FaEye, FaEyeSlash, FaArrowRight } from 'react-icons/fa';
 import RevealSection from '../components/ui/RevealSection';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Storage } from '../utils/storage';
 
 const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
   const { login, user } = useAuth();
+  const { showToast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -61,14 +63,14 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
       const isAdmin = (user && user.is_admin) || false;
       if (!isAdmin) {
         Storage.setAdmin(false);
-        alert("This account is not an admin.");
+        showToast({ type: 'error', message: "This account is not an admin." });
         setIsLoading(false);
         return;
       }
       Storage.setAdmin(true);
       if (onLoginSuccess) onLoginSuccess(true);
     } catch (e) {
-      alert(e?.message || "Invalid Email/Username or Password");
+      showToast({ type: 'error', message: e?.message || "Invalid Email/Username or Password" });
       setIsLoading(false);
       return;
     }

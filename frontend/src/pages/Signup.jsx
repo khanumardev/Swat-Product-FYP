@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { FaUser, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaGoogle, FaFacebookF, FaArrowLeft, FaCheck } from 'react-icons/fa';
 import RevealSection from '../components/ui/RevealSection';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
 const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
   const { register } = useAuth();
+  const { showToast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
@@ -120,12 +122,12 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
   // Social signup handlers
   const handleGoogleSignup = (e) => {
     e.preventDefault();
-    alert('Please use Google login on the Login page.');
+    showToast({ type: 'info', message: 'Please use Google login on the Login page.' });
   };
 
   const handleFacebookSignup = (e) => {
     e.preventDefault();
-    alert('Facebook sign up coming soon!');
+    showToast({ type: 'info', message: 'Facebook sign up coming soon!' });
   };
 
   // Login navigation handler
@@ -139,7 +141,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
   // Terms links handlers
   const handleTermsClick = (e, type) => {
     e.preventDefault();
-    alert(`${type} page coming soon!`);
+    showToast({ type: 'info', message: `${type} page coming soon!` });
   };
 
   return (

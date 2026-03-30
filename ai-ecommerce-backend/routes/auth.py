@@ -1,9 +1,9 @@
 from flask import Blueprint, request, jsonify, current_app
 from services.auth_service import register_user, login_user, google_login
-from utils.jwt_helper import login_required
+from utils.jwt_helper import login_required, create_jwt_token
 from models.user import User
-from utils.password import verify_password
-from utils.jwt_helper import create_jwt_token
+from utils.password import verify_password, hash_password
+from extensions import db
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -50,7 +50,7 @@ def register():
 
 
 # ─────────────────────────────────────────────
-# POST /api/auth/login (UPDATED - supports email OR username)
+# POST /api/auth/login (supports email OR username)
 # ─────────────────────────────────────────────
 @auth_bp.route("/login", methods=["POST"])
 def login():
@@ -99,6 +99,86 @@ def login():
         "token": token,
         "user": user.to_dict()
     }), 200
+
+
+# ─────────────────────────────────────────────
+# POST /api/auth/check-email
+# ─────────────────────────────────────────────
+@auth_bp.route("/check-email", methods=["POST"])
+def check_email():
+    """
+    Check if email exists in database.
+
+    Request body (JSON):
+        { "email": "..." }
+
+    Returns:
+        200 → { "exists": true }
+        200 → { "exists": false }
+    """
+    data = request.get_json(silent=True)
+    
+    if not data:
+        return jsonify({"error": "Request body must be JSON."}), 400
+    
+    email = (data.get("email") or "").strip().lower()
+    
+    if not email:
+        return jsonify({"error": "Email is required."}), 400
+    
+    user = User.query.filter_by(email=email).first()
+    
+    return jsonify({"exists": user is not None}), 200
+
+
+# ─────────────────────────────────────────────
+# POST /api/auth/forgot-password
+# ─────────────────────────────────────────────
+@auth_bp.route("/forgot-password", methods=["POST"])
+def forgot_password():
+    """
+    Reset password without email sending (simple flow).
+
+    Request body (JSON):
+        { "email": "...", "new_password": "..." }
+
+    Returns:
+        200 → { "message": "Password reset successfully." }
+        404 → { "error": "Email not found." }
+        400 → { "error": "Invalid password." }
+    """
+    data = request.get_json(silent=True)
+    
+    if not data:
+        return jsonify({"error": "Request body must be JSON."}), 400
+    
+    email = (data.get("email") or "").strip().lower()
+    new_password = (data.get("new_password") or "").strip()
+    
+    if not email:
+        return jsonify({"error": "Email is required."}), 400
+    
+    if not new_password:
+        return jsonify({"error": "New password is required."}), 400
+    
+    if len(new_password) < 6:
+        return jsonify({"error": "Password must be at least 6 characters."}), 400
+    
+    # Find user by email
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return jsonify({"error": "Email not found."}), 404
+    
+    # Update password
+    user.password = hash_password(new_password)
+    
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": "Could not reset password. Please try again."}), 500
+    
+    return jsonify({"message": "Password reset successfully. You can now login with your new password."}), 200
 
 
 # ─────────────────────────────────────────────

@@ -188,10 +188,39 @@ def delete_product(product_id, current_user_id):
         return jsonify({"error": "Product not found."}), 404
 
     try:
+        # First, delete any references in cart_items
+        from models.cart import Cart
+        Cart.query.filter_by(product_id=product_id).delete()
+        
+        # Delete any references in wishlist_items
+        from models.wishlist import Wishlist
+        Wishlist.query.filter_by(product_id=product_id).delete()
+        
+        # Delete any references in order_items
+        from models.order import OrderItem
+        OrderItem.query.filter_by(product_id=product_id).delete()
+        
+        # Delete any references in complete_setup_items (JSON field)
+        # Find all products that have this product in their complete_setup_items
+        products_with_setup = Product.query.filter(
+            Product.complete_setup_items.isnot(None)
+        ).all()
+        
+        for p in products_with_setup:
+            if p.complete_setup_items:
+                # Filter out the product being deleted
+                original_items = p.complete_setup_items
+                filtered_items = [item for item in original_items if item.get('id') != product_id]
+                if len(filtered_items) != len(original_items):
+                    p.complete_setup_items = filtered_items
+        
+        # Now delete the product
         db.session.delete(product)
         db.session.commit()
-    except SQLAlchemyError:
+        
+    except Exception as e:
         db.session.rollback()
+        print(f"Delete error: {str(e)}")
         return jsonify({"error": "Could not delete product. Please try again."}), 500
 
     return jsonify({"message": "Product deleted successfully."}), 200

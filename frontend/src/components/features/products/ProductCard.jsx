@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FaStar, FaStarHalfAlt, FaHeart, FaShoppingCart, FaCheck } from 'react-icons/fa';
 import { Storage } from '../../../utils/storage';
 import { useCart } from '../../../context/CartContext';
+import { useToast } from '../../../context/ToastContext';
 
 const ProductCard = ({
   product, 
@@ -12,6 +13,7 @@ const ProductCard = ({
   isAdmin = false
 }) => {
   const { addToCart, addingProductId, lastAddedProductId, lineForProductId } = useCart();
+  const { showToast } = useToast();
   const [isWishlisted, setIsWishlisted] = useState(false);
 
   const line = lineForProductId(product.id);
@@ -62,7 +64,7 @@ const ProductCard = ({
     try {
       await addToCart(product.id, 1);
     } catch (err) {
-      alert(err?.message || 'Could not add to cart.');
+      showToast({ type: 'error', message: err?.message || 'Could not add to cart.' });
     }
   };
 

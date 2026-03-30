@@ -127,11 +127,44 @@ export const ProductProvider = ({ children }) => {
     return updated;
   }, []);
 
-  const deleteProduct = useCallback(async (productId) => {
+ const deleteProduct = useCallback(async (productId) => {
+  try {
     await fetchApi(`products/${productId}`, { method: 'DELETE' });
     setProducts((prev) => prev.filter((p) => p.id !== productId));
     return true;
-  }, []);
+  } catch (error) {
+    console.error('Delete error:', error);
+    throw new Error(error?.message || 'Could not delete product');
+  }
+}, []);
+
+const toggleFeatured = useCallback(async (productId) => {
+  console.log('🔄 Toggling featured for product:', productId);
+  
+  const product = products.find(p => p.id === productId);
+  if (!product) {
+    console.error('❌ Product not found:', productId);
+    throw new Error('Product not found');
+  }
+  
+  const newFeaturedStatus = !product.isFeatured;
+  console.log('📝 New featured status:', newFeaturedStatus);
+  
+  try {
+    const updated = await updateProduct(productId, { featured: newFeaturedStatus });
+    console.log('✅ Update response:', updated);
+    
+    if (updated) {
+      await fetchProducts();
+      console.log('🔄 Products refreshed');
+    }
+    
+    return updated;
+  } catch (error) {
+    console.error('❌ Toggle featured error:', error);
+    throw error;
+  }
+}, [products, updateProduct, fetchProducts]);
 
   const getProductById = useCallback((productId) => {
     return products.find((p) => String(p.id) === String(productId));
@@ -214,6 +247,7 @@ export const ProductProvider = ({ children }) => {
     addProduct,
     updateProduct,
     deleteProduct,
+    toggleFeatured,
     getProductById,
     getFeaturedProducts: () => featuredProducts,
     addCompleteSetupItem,

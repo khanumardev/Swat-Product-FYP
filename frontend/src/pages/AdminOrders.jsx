@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { FaArrowLeft, FaEye, FaSync, FaCheck, FaTruck, FaTimes, FaClock } from 'react-icons/fa';
+import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 
 const AdminOrders = ({ onNavigateToHome }) => {
+  const { showToast } = useToast();
+  const { confirm } = useConfirm();
   const [orders, setOrders] = useState([]);
   const [filteredOrders, setFilteredOrders] = useState([]);
   const [activeFilter, setActiveFilter] = useState('all');
@@ -52,6 +56,19 @@ const AdminOrders = ({ onNavigateToHome }) => {
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
+    // Add confirmation before updating status
+    const isCancel = newStatus === 'cancelled';
+    const userConfirmed = await confirm({
+      title: isCancel ? 'Cancel Order' : 'Update Order Status',
+      message: isCancel 
+        ? 'Are you sure you want to cancel this order? This action will notify the customer.' 
+        : `Are you sure you want to change the status to ${newStatus.toUpperCase()}?`,
+      confirmText: isCancel ? 'Yes, Cancel Order' : 'Update Status',
+      type: isCancel ? 'danger' : 'info'
+    });
+
+    if (!userConfirmed) return;
+
     const token = localStorage.getItem('token');
     if (!token) return;
 
@@ -72,12 +89,12 @@ const AdminOrders = ({ onNavigateToHome }) => {
         setOrders(prev => prev.map(order => 
           order.id === orderId ? { ...order, status: newStatus } : order
         ));
-        alert(`Order #${data.order.order_number} status updated to ${newStatus}`);
+        showToast({ type: 'success', message: `Order #${data.order.order_number} status updated to ${newStatus}` });
       } else {
-        alert(data.error || 'Failed to update order status');
+        showToast({ type: 'error', message: data.error || 'Failed to update order status' });
       }
     } catch (err) {
-      alert('Network error. Please try again.');
+      showToast({ type: 'error', message: 'Network error. Please try again.' });
     } finally {
       setUpdatingOrderId(null);
     }

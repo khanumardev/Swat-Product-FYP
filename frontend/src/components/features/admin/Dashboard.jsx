@@ -1,22 +1,32 @@
 import React, { useState } from 'react';
 import { FaEdit, FaTrash, FaEye, FaStar } from 'react-icons/fa';
+import { useToast } from '../../../context/ToastContext';
+import { useConfirm } from '../../../context/ConfirmContext';
 import { useProducts } from '../../../context/ProductContext';
 
 const Dashboard = () => {
+  const { showToast } = useToast();
+  const { confirm } = useConfirm();
   const { products, updateProduct, deleteProduct, toggleFeatured } = useProducts();
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({});
+  const [deletingId, setDeletingId] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
 
   const handleEdit = (product) => {
     setEditingId(product.id);
     setEditData({ ...product });
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (editingId) {
-      updateProduct(editingId, editData);
-      setEditingId(null);
-      setEditData({});
+      try {
+        await updateProduct(editingId, editData);
+        setEditingId(null);
+        setEditData({});
+      } catch (error) {
+        showToast({ type: 'error', message: error?.message || 'Failed to update product' });
+      }
     }
   };
 
@@ -30,6 +40,42 @@ const Dashboard = () => {
       ...prev,
       [field]: field === 'price' || field === 'stock' ? (field === 'price' ? parseFloat(value) : parseInt(value)) : value
     }));
+  };
+
+  const handleDelete = async (productId) => {
+  if (deletingId) return;
+  
+  const userConfirmed = await confirm({
+    title: 'Delete Product',
+    message: 'Are you sure you want to delete this product? This action cannot be undone.',
+    confirmText: 'Yes, Delete',
+    type: 'danger'
+  });
+  
+  if (!userConfirmed) return;
+  
+  setDeletingId(productId);
+  try {
+    await deleteProduct(productId);
+    // Products will be automatically updated via context
+  } catch (error) {
+    showToast({ type: 'error', message: error?.message || 'Could not delete product' });
+  } finally {
+    setDeletingId(null);
+  }
+};
+
+  const handleToggleFeatured = async (productId) => {
+    if (togglingId) return;
+    
+    setTogglingId(productId);
+    try {
+      await toggleFeatured(productId);
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not update featured status' });
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   return (
@@ -61,7 +107,7 @@ const Dashboard = () => {
                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-300">Stock</th>
                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-300">Featured</th>
                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-300">Actions</th>
-              </tr>
+               </tr>
             </thead>
             <tbody>
               {products.map(product => (
@@ -75,6 +121,7 @@ const Dashboard = () => {
                         src={product.image}
                         alt={product.name}
                         className="w-10 h-10 rounded object-cover"
+                        onError={(e) => { e.target.src = 'https://via.placeholder.com/100'; }}
                       />
                       <div>
                         <p className="text-white font-medium">{product.name}</p>
@@ -112,14 +159,20 @@ const Dashboard = () => {
                   </td>
                   <td className="px-6 py-4">
                     <button
-                      onClick={() => toggleFeatured(product.id)}
+                      onClick={() => handleToggleFeatured(product.id)}
+                      disabled={togglingId === product.id}
                       className={`p-2 rounded transition-colors ${
                         product.isFeatured
                           ? 'bg-yellow-500/20 text-yellow-400'
                           : 'bg-gray-700 text-gray-400 hover:bg-yellow-500/20 hover:text-yellow-400'
-                      }`}
+                      } ${togglingId === product.id ? 'opacity-50 cursor-wait' : ''}`}
+                      title={product.isFeatured ? 'Remove from featured' : 'Mark as featured'}
                     >
-                      <FaStar />
+                      {togglingId === product.id ? (
+                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-yellow-400 border-t-transparent" />
+                      ) : (
+                        <FaStar />
+                      )}
                     </button>
                   </td>
                   <td className="px-6 py-4">
@@ -149,11 +202,16 @@ const Dashboard = () => {
                             <FaEdit />
                           </button>
                           <button
-                            onClick={() => deleteProduct(product.id)}
-                            className="p-2 bg-red-500/20 text-red-400 rounded hover:bg-red-500/30 transition-colors"
+                            onClick={() => handleDelete(product.id)}
+                            disabled={deletingId === product.id}
+                            className={`p-2 bg-red-500/20 text-red-400 rounded hover:bg-red-500/30 transition-colors ${deletingId === product.id ? 'opacity-50 cursor-wait' : ''}`}
                             title="Delete"
                           >
-                            <FaTrash />
+                            {deletingId === product.id ? (
+                              <div className="animate-spin rounded-full h-4 w-4 border-2 border-red-400 border-t-transparent" />
+                            ) : (
+                              <FaTrash />
+                            )}
                           </button>
                         </>
                       )}

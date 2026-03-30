@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
+import { useToast } from '../../../context/ToastContext';
 
 const Newsletter = () => {
+  const { showToast } = useToast();
   const [email, setEmail] = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (email) {
-      alert(`Thank you for subscribing with ${email}!`);
+      showToast({ type: 'success', message: `Thank you for subscribing with ${email}!` });
       setEmail('');
     }
   };

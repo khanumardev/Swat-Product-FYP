@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { FaPlus, FaImage } from 'react-icons/fa';
 import { useProducts } from '../../../context/ProductContext';
+import { useConfirm } from '../../../context/ConfirmContext';
+import { useToast } from '../../../context/ToastContext';
 
 const AddProduct = () => {
   const { addProduct } = useProducts();
-  const [formData, setFormData] = useState({
+  const { confirm } = useConfirm();
+  const { showToast } = useToast();
+  const initialFormState = {
     name: '',
     price: '',
     stock: '',
@@ -13,7 +17,8 @@ const AddProduct = () => {
     brand: '',
     description: '',
     tags: []
-  });
+  };
+  const [formData, setFormData] = useState(initialFormState);
   const [message, setMessage] = useState('');
 
   const categories = ['electronics', 'clothing', 'accessories', 'home', 'stationery'];
@@ -45,8 +50,14 @@ const AddProduct = () => {
       return;
     }
 
+    // Convert tags array to comma-separated string for purpose field
+    const purposeString = formData.tags.join(', ');
+
     try {
-      addProduct(formData);
+      addProduct({
+        ...formData,
+        purpose: purposeString  // Add purpose field for Shop by Purpose
+      });
       setMessage('Product added successfully!');
       setTimeout(() => setMessage(''), 3000);
       setFormData({
@@ -61,6 +72,28 @@ const AddProduct = () => {
       });
     } catch (error) {
       setMessage('Error adding product. Please try again.');
+    }
+  };
+
+  const handleDiscard = async () => {
+    // Only confirm if some data is entered
+    const isDirty = formData.name || formData.price || formData.image || formData.description;
+    
+    if (!isDirty) {
+      setFormData(initialFormState);
+      return;
+    }
+
+    const userConfirmed = await confirm({
+      title: 'Discard Changes',
+      message: 'Are you sure you want to discard all changes? This form will be cleared.',
+      confirmText: 'Yes, Discard',
+      type: 'warning'
+    });
+
+    if (userConfirmed) {
+      setFormData(initialFormState);
+      showToast({ type: 'info', message: 'Form cleared' });
     }
   };
 
@@ -185,9 +218,9 @@ const AddProduct = () => {
             />
           </div>
 
-          {/* Tags */}
+          {/* Tags - Shop by Purpose */}
           <div>
-            <label className="block text-sm font-semibold text-gray-300 mb-3">Tags</label>
+            <label className="block text-sm font-semibold text-gray-300 mb-3">Shop by Purpose (Tags)</label>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {availableTags.map(tag => (
                 <label key={tag} className="flex items-center gap-2 cursor-pointer">
@@ -201,10 +234,20 @@ const AddProduct = () => {
                 </label>
               ))}
             </div>
+            <p className="text-gray-500 text-xs mt-2">
+              Selected: {formData.tags.length > 0 ? formData.tags.join(', ') : 'None'}
+            </p>
           </div>
 
           {/* Submit Button */}
           <div className="flex gap-4 pt-6 border-t border-gray-700">
+            <button
+              type="button"
+              onClick={handleDiscard}
+              className="px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-semibold transition-all"
+            >
+              Discard Changes
+            </button>
             <button
               type="submit"
               className="flex-1 px-6 py-3 bg-gradient-to-r from-orange-500 to-pink-500 text-white rounded-lg font-semibold hover:from-orange-600 hover:to-pink-600 transition-all flex items-center justify-center gap-2"

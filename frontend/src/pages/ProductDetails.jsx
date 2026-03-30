@@ -7,6 +7,7 @@ import Chatbot from '../components/features/chatbot/Chatbot';
 import RevealSection from '../components/ui/RevealSection';
 import { useCart } from '../context/CartContext';
 import { useProducts } from '../context/ProductContext';
+import { useToast } from '../context/ToastContext';
 
 const ProductDetails = ({
   selectedProduct: propSelectedProduct,
@@ -29,6 +30,7 @@ const ProductDetails = ({
 }) => {
   const { addToCart, addingProductId, lineForProductId } = useCart();
   const { products, getProductById } = useProducts(); // Get all products from context
+  const { showToast } = useToast();
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [qty, setQty] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState([]);
@@ -115,7 +117,7 @@ const ProductDetails = ({
     try {
       await addToCart(selectedProduct.id, qty);
     } catch (e) {
-      alert(e?.message || 'Could not add to cart.');
+      showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
     }
   };
 
