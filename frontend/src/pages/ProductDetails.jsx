@@ -29,25 +29,25 @@ const ProductDetails = ({
   onBack
 }) => {
   const { addToCart, addingProductId, lineForProductId } = useCart();
-  const { products, getProductById } = useProducts(); // Get all products from context
+  const { products, getProductById } = useProducts();
   const { showToast } = useToast();
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [qty, setQty] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState([]);
 
-  // Get the latest product data from context (ensures we have completeSetupItems)
+
   const selectedProduct = propSelectedProduct
     ? getProductById(propSelectedProduct.id) || propSelectedProduct
     : null;
 
-  // Scroll to top when product changes
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [selectedProduct]);
 
   useEffect(() => {
     if (selectedProduct) {
-      console.log('=== ProductDetails Debug ===');
+      console.log('ProductDetails Debug');
       console.log('Product name:', selectedProduct?.name);
       console.log('completeSetupItems from product:', selectedProduct?.completeSetupItems);
       console.log('complete_setup_items from product (raw):', selectedProduct?.complete_setup_items);
@@ -56,7 +56,7 @@ const ProductDetails = ({
       setIsWishlisted(wishlist.some(item => item.id === selectedProduct.id));
       setQty(1);
 
-      // Get related products from completeSetupItems
+
       const related = selectedProduct.completeSetupItems || [];
       console.log('Related products count:', related.length);
       setRelatedProducts(related.slice(0, 4));
@@ -125,14 +125,14 @@ const ProductDetails = ({
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900 text-white overflow-hidden">
-      {/* Animated Background Elements */}
+
       <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-gradient-to-r from-orange-500/5 to-pink-500/5 rounded-full blur-3xl animate-pulse"></div>
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-gradient-to-r from-purple-500/5 to-blue-500/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
         <div className="absolute top-3/4 left-1/2 w-64 h-64 bg-gradient-to-r from-green-500/5 to-cyan-500/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
       </div>
 
-      {/* Header */}
+
       <Header
         cartCount={cartCount}
         wishlistCount={wishlistCount}
@@ -144,7 +144,7 @@ const ProductDetails = ({
         onAboutOpen={onNavigateToAbout}
       />
 
-      {/* Back Button & Product Navigation */}
+
       <div className="pt-8 pb-4">
         <div className="container mx-auto px-4">
           <button
@@ -157,12 +157,12 @@ const ProductDetails = ({
         </div>
       </div>
 
-      {/* Product Details Section */}
+
       <RevealSection>
         <section className="py-12">
           <div className="container mx-auto px-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-              {/* Product Image */}
+
               <div className="flex items-center justify-center">
                 <div className="relative w-full aspect-square bg-gray-800/50 rounded-2xl overflow-hidden border border-gray-700/30 group">
                   <img
@@ -174,19 +174,19 @@ const ProductDetails = ({
                 </div>
               </div>
 
-              {/* Product Info */}
+
               <div className="flex flex-col justify-center">
-                {/* Category Badge */}
+
                 <span className="text-sm text-gray-400 bg-gray-700/50 px-3 py-1 rounded-full w-fit mb-4 uppercase tracking-wide">
                   {selectedProduct.category}
                 </span>
 
-                {/* Product Name */}
+
                 <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">
                   {selectedProduct.name}
                 </h1>
 
-                {/* Rating */}
+
                 <div className="flex items-center gap-3 mb-6">
                   <div className="flex items-center gap-1">
                     {renderStars(selectedProduct.rating || 0)}
@@ -196,7 +196,7 @@ const ProductDetails = ({
                   </span>
                 </div>
 
-                {/* Price */}
+
                 <div className="mb-8">
                   <p className="text-gray-400 text-sm mb-2">Price</p>
                   <p className="text-5xl font-bold bg-gradient-to-r from-orange-400 to-pink-400 bg-clip-text text-transparent">
@@ -204,14 +204,14 @@ const ProductDetails = ({
                   </p>
                 </div>
 
-                {/* Description */}
+
                 <div className="mb-8">
                   <p className="text-gray-300 text-lg leading-relaxed mb-4">
                     {selectedProduct.description}
                   </p>
                 </div>
 
-                {/* Stock */}
+
                 {typeof selectedProduct.stock === 'number' && (
                   <p className="text-gray-400 text-sm mb-4">
                     Availability:{' '}
@@ -221,7 +221,7 @@ const ProductDetails = ({
                   </p>
                 )}
 
-                {/* Brand & Tags */}
+
                 <div className="mb-8">
                   <p className="text-gray-400 text-sm mb-3">Brand: <span className="text-white font-semibold">{selectedProduct.brand || '—'}</span></p>
                   <div className="flex flex-wrap gap-2">
@@ -236,7 +236,7 @@ const ProductDetails = ({
                   </div>
                 </div>
 
-                {/* Action Buttons - Hide if Admin */}
+
                 {!isAdmin && (
                   <div className="flex flex-col sm:flex-row gap-4 mb-8 items-stretch sm:items-center">
                     <div className="flex items-center gap-3 bg-gray-800/50 border border-gray-700 rounded-lg px-2 py-2">
@@ -291,7 +291,7 @@ const ProductDetails = ({
                   </div>
                 )}
 
-                {/* Delivery Info */}
+
                 <div className="grid grid-cols-3 gap-4 pt-8 border-t border-gray-700">
                   <div className="text-center py-4">
                     <FaTruck className="text-2xl text-orange-400 mx-auto mb-2" />
@@ -315,7 +315,7 @@ const ProductDetails = ({
         </section>
       </RevealSection>
 
-      {/* Complete Your Setup / Related Products */}
+
       {relatedProducts.length > 0 && (
         <RevealSection>
           <section className="py-16">
@@ -329,7 +329,7 @@ const ProductDetails = ({
                 <p className="text-gray-400">Enhance your experience with compatible products</p>
               </div>
 
-              {/* Related Products Grid */}
+
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {relatedProducts.map(product => (
                   <ProductCard
@@ -347,17 +347,17 @@ const ProductDetails = ({
         </RevealSection>
       )}
 
-      {/* Footer */}
+
       <RevealSection>
         <section>
           <Footer />
         </section>
       </RevealSection>
 
-      {/* Floating Chatbot */}
+
       <Chatbot />
 
-      {/* Scroll to Top Button */}
+
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         className="fixed bottom-28 right-8 z-40 bg-gradient-to-r from-gray-800 to-gray-900 text-white p-3 rounded-full shadow-2xl hover:shadow-3xl hover:scale-110 transition-all duration-300 border border-gray-700/50 hidden md:flex items-center justify-center group"

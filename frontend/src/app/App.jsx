@@ -12,7 +12,7 @@ import AdminLogin from '../pages/AdminLogin';
 import AboutUs from '../pages/AboutUs';
 import OrderHistory from '../pages/OrderHistory';
 import OrderDetails from '../pages/OrderDetails';
-import ForgotPassword from '../pages/ForgotPassword';  // Add this import
+import ForgotPassword from '../pages/ForgotPassword';
 import { Storage } from '../utils/storage';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
@@ -30,13 +30,13 @@ const App = () => {
   const [currentOrderId, setCurrentOrderId] = useState(null);
 
   useEffect(() => {
-    // Check authentication on load
+
     const authStatus = Storage.isAuthenticated();
     const adminStatus = Storage.isAdmin();
     setIsAuthenticated(authStatus);
     setIsAdmin(adminStatus);
-    
-    // Route based on authentication status
+
+
     if (adminStatus) {
       setCurrentPage('admin');
     } else if (authStatus) {
@@ -48,21 +48,21 @@ const App = () => {
         setCurrentPage('login');
       }
     }
-    
+
     setIsLoading(false);
   }, []);
 
-  // Sync URL path
+
   useEffect(() => {
     if (!isLoading && currentPage !== 'adminLogin' && window.location.pathname === '/admin') {
       window.history.replaceState(null, '', '/');
     }
   }, [currentPage, isLoading]);
 
-  // Navigation functions
+
   const navigateToHome = (scrollToProducts = false) => {
     setCurrentPage('home');
-    // Only scroll if explicitly passed true (avoids event objects triggering it)
+
     if (scrollToProducts === true) {
       setTimeout(() => {
         const element = document.getElementById('our-products');
@@ -71,7 +71,7 @@ const App = () => {
         }
       }, 100);
     } else {
-      // Scroll to top of home page
+
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   };
@@ -82,7 +82,7 @@ const App = () => {
     setIsAdmin(false);
   };
   const navigateToSignup = () => setCurrentPage('signup');
-  const navigateToForgotPassword = () => setCurrentPage('forgot-password');  // Add this
+  const navigateToForgotPassword = () => setCurrentPage('forgot-password');
   const navigateToProfile = () => setCurrentPage('profile');
   const navigateToHistory = () => setCurrentPage('history');
   const navigateToOrderHistory = () => {
@@ -112,7 +112,7 @@ const App = () => {
     if (previousProduct) {
       setSelectedProduct(previousProduct);
       setPreviousProduct(null);
-      // Stay on same page context
+
     } else {
       navigateToHome(true);
     }
@@ -145,7 +145,7 @@ const App = () => {
     navigateToLogin();
   };
 
-  // Wishlist management
+
   const addToWishlist = (product) => {
     setWishlist(prev => {
       if (!prev.some(item => item.id === product.id)) {
@@ -176,17 +176,17 @@ const App = () => {
     const handleStorageUpdate = () => {
       syncWishlist();
     };
-  
+
     window.addEventListener('wishlistUpdated', handleStorageUpdate);
     window.addEventListener('storage', handleStorageUpdate);
-  
+
     return () => {
       window.removeEventListener('wishlistUpdated', handleStorageUpdate);
       window.removeEventListener('storage', handleStorageUpdate);
     };
   }, []);
 
-  // Move product from wishlist to cart (server-backed cart)
+
   const moveFromWishlistToCart = async (product) => {
     try {
       await addToCartApi(product.id, 1);
@@ -200,7 +200,7 @@ const App = () => {
     Storage.setWishlist(wishlist);
   }, [wishlist]);
 
-  // Show loading state
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-900 flex items-center justify-center">
@@ -212,42 +212,42 @@ const App = () => {
     );
   }
 
-  // If not authenticated, only show login/signup/forgot-password
+
   if (!isAuthenticated) {
     if (currentPage === 'signup') {
-      return <Signup 
-        onNavigateToLogin={navigateToLogin} 
+      return <Signup
+        onNavigateToLogin={navigateToLogin}
         onSignupSuccess={handleSignup}
       />;
     }
-    
+
     if (currentPage === 'adminLogin') {
-      return <AdminLogin 
+      return <AdminLogin
         onLoginSuccess={handleLogin}
         onBackToLogin={navigateToLogin}
       />;
     }
 
     if (currentPage === 'forgot-password') {
-      return <ForgotPassword 
+      return <ForgotPassword
         onNavigateToLogin={navigateToLogin}
       />;
     }
 
-    return <Login 
-      onNavigateToSignup={navigateToSignup} 
+    return <Login
+      onNavigateToSignup={navigateToSignup}
       onLoginSuccess={handleLogin}
-      onNavigateToForgotPassword={navigateToForgotPassword}  // Add this
+      onNavigateToForgotPassword={navigateToForgotPassword}
     />;
   }
 
   const wishlistCount = wishlist.length;
 
-  // Render authenticated pages
+
   switch (currentPage) {
     case 'profile':
       return (
-        <Profile 
+        <Profile
           onNavigateToHome={navigateToHome}
           onNavigateToHistory={navigateToHistory}
           onNavigateToWishlist={navigateToWishlist}
@@ -258,7 +258,7 @@ const App = () => {
       );
     case 'history':
       return (
-        <History 
+        <History
           onNavigateToHome={navigateToHome}
           onNavigateToProfile={navigateToProfile}
           onNavigateToWishlist={navigateToWishlist}
@@ -269,7 +269,7 @@ const App = () => {
       );
     case 'order-history':
       return (
-        <OrderHistory 
+        <OrderHistory
           onNavigateToHome={navigateToHome}
           onNavigateToProfile={navigateToProfile}
           onNavigateToWishlist={navigateToWishlist}
@@ -281,7 +281,7 @@ const App = () => {
       );
     case 'order-details':
       return (
-        <OrderDetails 
+        <OrderDetails
           orderId={currentOrderId}
           onNavigateToHome={navigateToHome}
           onNavigateToProfile={navigateToProfile}
@@ -294,7 +294,7 @@ const App = () => {
       );
     case 'wishlist':
       return (
-        <Wishlist 
+        <Wishlist
           onNavigateToHome={navigateToHome}
           onNavigateToProfile={navigateToProfile}
           onNavigateToHistory={navigateToHistory}
@@ -305,7 +305,7 @@ const App = () => {
       );
     case 'cart':
       return (
-        <Cart 
+        <Cart
           onNavigateToHome={navigateToHome}
           onNavigateToProfile={navigateToProfile}
           onNavigateToHistory={navigateToHistory}
@@ -317,7 +317,7 @@ const App = () => {
       );
     case 'about':
       return (
-        <AboutUs 
+        <AboutUs
           onNavigateToHome={navigateToHome}
           onNavigateToProfile={navigateToProfile}
           onNavigateToHistory={navigateToHistory}
@@ -328,15 +328,15 @@ const App = () => {
       );
     case 'admin':
       return (
-        <Admin 
-          onNavigateToHome={navigateToHome} 
+        <Admin
+          onNavigateToHome={navigateToHome}
           onLogout={handleLogout}
           onNavigateToProductDetails={navigateToProductDetails}
         />
       );
     case 'productDetails': {
       return (
-        <ProductDetails 
+        <ProductDetails
           selectedProduct={selectedProduct}
           wishlist={wishlist}
           onNavigateToHome={navigateToHome}
@@ -359,7 +359,7 @@ const App = () => {
     }
     default: {
       return (
-        <Home 
+        <Home
           onLogout={handleLogout}
           onNavigateToProfile={navigateToProfile}
           onNavigateToHistory={navigateToHistory}

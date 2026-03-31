@@ -1,8 +1,4 @@
-// Static mock data for e-commerce application
-
-// Products data - all available products with their details
 export const PRODUCTS = [
-  // Gaming Products
   {
     id: 'gaming-laptop',
     name: 'Gaming Laptop',
@@ -56,7 +52,7 @@ export const PRODUCTS = [
     accessories: ['gaming-mouse', 'gaming-keyboard']
   },
 
-  // Office Products
+  
   {
     id: 'office-desk',
     name: 'Office Desk',
@@ -84,7 +80,7 @@ export const PRODUCTS = [
     accessories: ['wireless-mouse', 'laptop-stand']
   },
 
-  // Student Products
+  
   {
     id: 'student-backpack',
     name: 'Student Backpack',
@@ -99,7 +95,7 @@ export const PRODUCTS = [
     accessories: ['notebook', 'pen-set']
   },
 
-  // More accessory products
+  
   {
     id: 'mouse-pad',
     name: 'Mouse Pad',
@@ -167,7 +163,7 @@ export const PRODUCTS = [
   }
 ];
 
-// Categories data - product categories for carousel and filtering
+
 export const CATEGORIES = [
   {
     id: 1,
@@ -201,7 +197,7 @@ export const CATEGORIES = [
   }
 ];
 
-// Use cases/purposes for product filtering
+
 export const USE_CASES = [
   { id: 'gaming', label: 'Gaming', icon: '🎮' },
   { id: 'office', label: 'Office Work', icon: '💼' },
@@ -211,7 +207,7 @@ export const USE_CASES = [
   { id: 'videoEditing', label: 'Video Editing', icon: '🎥' }
 ];
 
-// Product grid filter categories
+
 export const PRODUCT_GRID_CATEGORIES = [
   { id: 'all', name: 'All' },
   { id: 'electronics', name: 'Electronics' },

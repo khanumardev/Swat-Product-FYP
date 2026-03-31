@@ -22,7 +22,7 @@ const History = ({
   }, []);
 
   useEffect(() => {
-    // Filter orders when activeFilter changes
+
     if (activeFilter === 'all') {
       setFilteredOrders(orders);
     } else {
@@ -81,7 +81,7 @@ const History = ({
     }
   };
 
-  // Get counts for each status
+
   const getStatusCount = (status) => {
     if (status === 'all') return orders.length;
     return orders.filter(order => order.status === status).length;
@@ -101,7 +101,7 @@ const History = ({
         wishlistCount={0}
         onLogout={onLogout}
         onProfileOpen={onNavigateToProfile}
-        onHistoryOpen={() => {}}
+        onHistoryOpen={() => { }}
         onWishlistOpen={onNavigateToWishlist}
         onCartOpen={onNavigateToCart}
         onAboutOpen={onNavigateToAbout}
@@ -130,17 +130,16 @@ const History = ({
               </div>
             </div>
 
-            {/* Filter Tabs with Counts */}
+
             <div className="flex gap-3 mb-6 overflow-x-auto pb-2">
               {filters.map((filter) => (
                 <button
                   key={filter.key}
                   onClick={() => setActiveFilter(filter.key)}
-                  className={`px-4 py-2 rounded-lg transition-all duration-200 ${
-                    activeFilter === filter.key
-                      ? 'bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg'
-                      : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
-                  }`}
+                  className={`px-4 py-2 rounded-lg transition-all duration-200 ${activeFilter === filter.key
+                    ? 'bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg'
+                    : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
+                    }`}
                 >
                   {filter.label}
                   <span className="ml-2 px-2 py-0.5 text-xs rounded-full bg-gray-800/50">
@@ -170,13 +169,13 @@ const History = ({
                   {activeFilter === 'all' ? '📦' : '🔍'}
                 </div>
                 <h3 className="text-2xl text-gray-300 mb-3">
-                  {activeFilter === 'all' 
-                    ? 'No orders yet' 
+                  {activeFilter === 'all'
+                    ? 'No orders yet'
                     : `No ${activeFilter} orders found`}
                 </h3>
                 <p className="text-gray-500 mb-6">
-                  {activeFilter === 'all' 
-                    ? 'Start shopping to see your orders here!' 
+                  {activeFilter === 'all'
+                    ? 'Start shopping to see your orders here!'
                     : `You don't have any ${activeFilter} orders.`}
                 </p>
                 <button

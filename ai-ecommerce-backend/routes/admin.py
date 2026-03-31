@@ -30,10 +30,10 @@ def update_settings(current_user_id):
     if not username:
         return jsonify({"error": "Username is required."}), 400
     
-    # Update username
+    
     user.username = username
     
-    # Update email only if provided (optional)
+    
     email = data.get("email", "").strip()
     if email:
         existing_user = User.query.filter_by(email=email).first()
@@ -43,7 +43,7 @@ def update_settings(current_user_id):
     
     db.session.commit()
     
-    # Return updated user data
+    
     return jsonify({
         "message": "Profile updated successfully.",
         "user": {

@@ -8,10 +8,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 
 def register_user(username: str, email: str, password: str) -> dict:
-    """
-    Register a new user with email + password.
-    Returns a dict with token and user info, or raises ValueError on failure.
-    """
+
     username = (username or "").strip()
     email = (email or "").strip().lower()
     password = (password or "").strip()
@@ -25,12 +22,10 @@ def register_user(username: str, email: str, password: str) -> dict:
     if len(password) < 6:
         raise ValueError("Password must be at least 6 characters.")
 
-    # Check for existing user
     existing = User.query.filter_by(email=email).first()
     if existing:
         raise ValueError("An account with this email already exists.")
 
-    # Hash and store
     hashed_pw = hash_password(password)
     user = User(
         username=username,
@@ -53,10 +48,7 @@ def register_user(username: str, email: str, password: str) -> dict:
 
 
 def login_user(email: str, password: str) -> dict:
-    """
-    Authenticate a regular email/password user.
-    Returns token + user info or raises ValueError.
-    """
+
     email = (email or "").strip().lower()
     password = (password or "").strip()
     if not email or not password:
@@ -78,13 +70,7 @@ def login_user(email: str, password: str) -> dict:
 
 
 def google_login(id_token_str: str, client_id: str) -> dict:
-    """
-    Verify a Google ID token (sent from frontend after Google Sign-In),
-    then log in or auto-register the user.
 
-    The frontend sends the credential (id_token) from Google's OAuth popup.
-    We verify it using google-auth (signature + expiry + audience).
-    """
     id_token_str = (id_token_str or "").strip()
     client_id = (client_id or "").strip()
     if not id_token_str:
@@ -92,15 +78,6 @@ def google_login(id_token_str: str, client_id: str) -> dict:
     if not client_id:
         raise ValueError("Google OAuth is not configured on the server.")
 
-    # ---------------------------------------------------------------------
-    # TESTING ONLY: Mock Google login shortcut
-    #
-    # If you send credential == "mock_google_token_for_testing" from the
-    # frontend, the backend will bypass real Google verification and return
-    # a normal JWT + user object.
-    #
-    # Remove this block before production deployment.
-    # ---------------------------------------------------------------------
     if id_token_str == "mock_google_token_for_testing":
         email = "mockgoogle@example.com"
         username = "Mock Google User"
@@ -153,18 +130,15 @@ def google_login(id_token_str: str, client_id: str) -> dict:
     if not email or not google_id:
         raise ValueError("Google token did not return required user info.")
 
-    # Check if user already exists
     user = User.query.filter_by(email=email).first()
 
     if user:
-        # Link Google identity to existing user if not linked.
         if user.google_id and user.google_id != google_id:
             raise ValueError("This email is already linked to a different Google account.")
 
         if not user.google_id:
             user.google_id = google_id
 
-        # Only mark as Google user if it has no password (pure Google account)
         if not user.password:
             user.is_google_user = True
 
@@ -177,7 +151,6 @@ def google_login(id_token_str: str, client_id: str) -> dict:
             db.session.rollback()
             raise ValueError("Could not complete Google login. Please try again.")
     else:
-        # Create new user from Google account
         user = User(
             username=name,
             email=email,

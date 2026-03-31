@@ -11,14 +11,14 @@ const Chatbot = () => {
 
   const sendMessage = () => {
     if (!input.trim()) return;
-    
-    // Add user message
+
+
     setMessages(prev => [...prev, { text: input, isBot: false }]);
     const userInput = input;
     setInput('');
     setIsTyping(true);
-    
-    // Simulate bot response after delay
+
+
     setTimeout(() => {
       const responses = [
         "The best gaming phone that is currently available in this store is Samsung s25.",
@@ -39,7 +39,7 @@ const Chatbot = () => {
     }
   };
 
-  // Auto-scroll to bottom
+
   useEffect(() => {
     const messagesContainer = document.getElementById('chatbot-messages');
     if (messagesContainer) {
@@ -49,7 +49,7 @@ const Chatbot = () => {
 
   return (
     <>
-      {/* Floating Chat Button */}
+      { }
       <button
         onClick={() => setIsOpen(true)}
         className="fixed bottom-8 right-8 z-50 bg-gradient-to-r from-orange-500 to-pink-500 text-white p-5 rounded-full shadow-2xl hover:shadow-3xl hover:scale-110 transition-all duration-300 animate-float group"
@@ -58,11 +58,11 @@ const Chatbot = () => {
         <div className="absolute -top-2 -right-2 w-4 h-4 bg-green-400 rounded-full animate-ping"></div>
       </button>
 
-      {/* Chat Modal */}
+
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="relative w-full max-w-4xl h-[80vh] bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl shadow-2xl border border-gray-700/50 overflow-hidden animate-scale-in">
-            {/* Header */}
+            { }
             <div className="bg-gradient-to-r from-orange-500 to-pink-500 p-6 flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="relative">
@@ -82,15 +82,15 @@ const Chatbot = () => {
               </button>
             </div>
 
-            {/* Messages Container */}
-            <div 
+      
+            <div
               id="chatbot-messages"
               className="flex-1 overflow-y-auto p-6 space-y-6"
               style={{ height: 'calc(100% - 180px)' }}
             >
               {messages.map((msg, index) => (
-                <div 
-                  key={index} 
+                <div
+                  key={index}
                   className={`flex ${msg.isBot ? 'justify-start' : 'justify-end'} animate-fade-in-up`}
                   style={{ animationDelay: `${index * 0.1}s` }}
                 >
@@ -116,8 +116,8 @@ const Chatbot = () => {
                   </div>
                 </div>
               ))}
-              
-              {/* Typing Indicator */}
+
+
               {isTyping && (
                 <div className="flex justify-start animate-fade-in-up">
                   <div className="bg-gray-700/50 rounded-2xl px-5 py-3">
@@ -136,7 +136,7 @@ const Chatbot = () => {
               )}
             </div>
 
-            {/* Input Area */}
+            
             <div className="border-t border-gray-700/50 p-6">
               <div className="flex gap-3">
                 <input
@@ -162,8 +162,8 @@ const Chatbot = () => {
             </div>
           </div>
 
-          {/* Close on background click */}
-          <div 
+          
+          <div
             className="absolute inset-0 -z-10"
             onClick={() => setIsOpen(false)}
           ></div>

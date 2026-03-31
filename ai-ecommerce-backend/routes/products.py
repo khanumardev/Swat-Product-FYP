@@ -23,7 +23,7 @@ def _parse_bool(val):
 
 @products_bp.route("/", methods=["GET"])
 def get_products():
-    """Public: return products, optionally filtered by category and/or purpose (query params)."""
+
     category = (request.args.get("category") or "").strip()
     purpose = (request.args.get("purpose") or "").strip()
 
@@ -33,7 +33,6 @@ def get_products():
         query = query.filter(func.lower(Product.category) == category.lower())
 
     if purpose:
-        # Supports comma-separated purposes in DB (e.g. "Office Work, Student")
         query = query.filter(
             Product.purpose.isnot(None),
             Product.purpose.ilike(f"%{purpose}%"),
@@ -45,7 +44,7 @@ def get_products():
 
 @products_bp.route("/<int:product_id>", methods=["GET"])
 def get_product(product_id):
-    """Public: return one product by id."""
+
     product = Product.query.get(product_id)
     if not product:
         return jsonify({"error": "Product not found."}), 404
@@ -55,7 +54,7 @@ def get_product(product_id):
 @products_bp.route("/", methods=["POST"])
 @admin_required
 def create_product(current_user_id):
-    """Admin: create a product."""
+
     data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Request body must be JSON."}), 400
@@ -111,7 +110,7 @@ def create_product(current_user_id):
 @products_bp.route("/<int:product_id>", methods=["PUT"])
 @admin_required
 def update_product(product_id, current_user_id):
-    """Admin: update a product."""
+
     product = Product.query.get(product_id)
     if not product:
         return jsonify({"error": "Product not found."}), 404
@@ -162,7 +161,6 @@ def update_product(product_id, current_user_id):
     if "featured" in data:
         product.featured = _parse_bool(data.get("featured"))
 
-    # NEW: Handle complete_setup_items (related products for "Complete Your Setup")
     if "complete_setup_items" in data:
         complete_setup_items = data.get("complete_setup_items")
         if isinstance(complete_setup_items, list):
@@ -182,39 +180,32 @@ def update_product(product_id, current_user_id):
 @products_bp.route("/<int:product_id>", methods=["DELETE"])
 @admin_required
 def delete_product(product_id, current_user_id):
-    """Admin: delete a product."""
+
     product = Product.query.get(product_id)
     if not product:
         return jsonify({"error": "Product not found."}), 404
 
     try:
-        # First, delete any references in cart_items
         from models.cart import Cart
         Cart.query.filter_by(product_id=product_id).delete()
         
-        # Delete any references in wishlist_items
         from models.wishlist import Wishlist
         Wishlist.query.filter_by(product_id=product_id).delete()
         
-        # Delete any references in order_items
         from models.order import OrderItem
         OrderItem.query.filter_by(product_id=product_id).delete()
         
-        # Delete any references in complete_setup_items (JSON field)
-        # Find all products that have this product in their complete_setup_items
         products_with_setup = Product.query.filter(
             Product.complete_setup_items.isnot(None)
         ).all()
         
         for p in products_with_setup:
             if p.complete_setup_items:
-                # Filter out the product being deleted
                 original_items = p.complete_setup_items
                 filtered_items = [item for item in original_items if item.get('id') != product_id]
                 if len(filtered_items) != len(original_items):
                     p.complete_setup_items = filtered_items
         
-        # Now delete the product
         db.session.delete(product)
         db.session.commit()
         

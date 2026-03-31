@@ -3,9 +3,6 @@ from extensions import db
 
 
 class Wishlist(db.Model):
-    """
-    Wishlist model — stores products a user wants to save for later.
-    """
 
     __tablename__ = "wishlist_items"
 
@@ -14,12 +11,10 @@ class Wishlist(db.Model):
     product_id = db.Column(db.Integer, db.ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-    # Relationships
     user = db.relationship("User", backref=db.backref("wishlist_items", lazy="dynamic"))
     product = db.relationship("Product", backref=db.backref("wishlist_items", lazy="dynamic"))
 
     def to_dict(self):
-        """Return a serializable representation of the wishlist item."""
         return {
             "id": self.id,
             "user_id": self.user_id,

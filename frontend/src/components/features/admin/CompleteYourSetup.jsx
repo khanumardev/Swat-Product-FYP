@@ -25,29 +25,29 @@ const CompleteYourSetup = () => {
 
   const handleAddRelated = async (e) => {
     e.preventDefault();
-  
+
     if (!selectedMainProduct) {
       setMessage('Please select a main product first');
       return;
     }
-  
+
     if (!formData.relatedProductId) {
       setMessage('Please select a related product');
       return;
     }
-  
+
     const relatedProduct = products.find(p => p.id === parseInt(formData.relatedProductId));
     if (!relatedProduct) {
       setMessage('Invalid product selected');
       return;
     }
-  
-    // Check if already added
+
+
     if (currentSetupItems.some(item => item.id === relatedProduct.id)) {
       setMessage('This product is already in the setup');
       return;
     }
-  
+
     console.log('Adding setup item:', {
       mainProductId: selectedMainProduct,
       mainProductName: mainProduct?.name,
@@ -57,7 +57,7 @@ const CompleteYourSetup = () => {
         price: relatedProduct.price
       }
     });
-  
+
     try {
       await addCompleteSetupItem(selectedMainProduct, {
         id: relatedProduct.id,
@@ -67,14 +67,14 @@ const CompleteYourSetup = () => {
         image: relatedProduct.image_url || 'https://via.placeholder.com/100',
         category: relatedProduct.category
       });
-      
-      // Refresh the product list
+
+
       await fetchProducts();
-      
-      // Log the current product state after adding
+
+
       const updatedProduct = products.find(p => p.id === selectedMainProduct);
       console.log('After adding - Product setup items:', updatedProduct?.completeSetupItems);
-      
+
       setMessage('Product added to setup!');
       setFormData({ relatedProductId: '' });
       setTimeout(() => setMessage(''), 3000);
@@ -113,7 +113,6 @@ const CompleteYourSetup = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Step 1: Select Main Product */}
         <div className="lg:col-span-2">
           <div className="bg-gray-800/50 rounded-2xl border border-gray-700/50 p-6">
             <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
@@ -126,11 +125,10 @@ const CompleteYourSetup = () => {
                 <button
                   key={product.id}
                   onClick={() => handleSelectMainProduct(product.id)}
-                  className={`w-full text-left p-4 rounded-lg border-2 transition-all flex items-center gap-4 ${
-                    selectedMainProduct === product.id
+                  className={`w-full text-left p-4 rounded-lg border-2 transition-all flex items-center gap-4 ${selectedMainProduct === product.id
                       ? 'bg-orange-500/20 border-orange-500'
                       : 'bg-gray-700/50 border-gray-600 hover:border-orange-500/50'
-                  }`}
+                    }`}
                 >
                   <img
                     src={product.image_url || 'https://via.placeholder.com/100'}
@@ -149,7 +147,7 @@ const CompleteYourSetup = () => {
           </div>
         </div>
 
-        {/* Step 2: Add Related Products */}
+
         <div>
           <div className="bg-gray-800/50 rounded-2xl border border-gray-700/50 p-6 sticky top-6">
             <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
@@ -196,7 +194,7 @@ const CompleteYourSetup = () => {
         </div>
       </div>
 
-      {/* Current Setup Items */}
+
       {mainProduct && (
         <div className="mt-8">
           <div className="bg-gray-800/50 rounded-2xl border border-gray-700/50 p-6">

@@ -6,7 +6,7 @@ const Footer = () => {
     <footer className="bg-gray-900 pt-12 pb-6 animate-slide-up" style={{ animationDelay: '1.6s' }}>
       <div className="container mx-auto px-4">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-8">
-          {/* Company Info */}
+
           <div>
             <h3 className="text-2xl font-bold text-orange-400 mb-4">Swat Products</h3>
             <p className="text-gray-400 mb-4">
@@ -28,7 +28,7 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* Quick Links */}
+
           <div>
             <h3 className="text-xl font-semibold text-white mb-4">Quick Links</h3>
             <ul className="space-y-2">
@@ -39,7 +39,7 @@ const Footer = () => {
             </ul>
           </div>
 
-          {/* Customer Service */}
+
           <div>
             <h3 className="text-xl font-semibold text-white mb-4">Customer Service</h3>
             <ul className="space-y-2">
@@ -50,7 +50,7 @@ const Footer = () => {
             </ul>
           </div>
 
-          {/* Contact Info */}
+
           <div>
             <h3 className="text-xl font-semibold text-white mb-4">Contact Info</h3>
             <ul className="space-y-3">

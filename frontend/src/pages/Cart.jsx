@@ -8,7 +8,7 @@ import { useCart } from '../context/CartContext';
 import { useConfirm } from '../context/ConfirmContext';
 import MockPaymentModal from '../components/ui/MockPaymentModal';
 
-const Cart = ({ 
+const Cart = ({
   onNavigateToHome,
   onNavigateToProfile,
   onNavigateToHistory,
@@ -51,7 +51,7 @@ const Cart = ({
   const changeQty = async (line, delta) => {
     const next = line.quantity + delta;
     if (next < 1) {
-      // Replace confirm with custom modal
+
       const userConfirmed = await confirm({
         title: 'Remove Item',
         message: 'Are you sure you want to remove this item from your cart?',
@@ -59,7 +59,7 @@ const Cart = ({
         type: 'danger'
       });
       if (!userConfirmed) return;
-      
+
       setPendingLineId(line.id);
       try {
         await removeFromCart(line.id);
@@ -89,7 +89,7 @@ const Cart = ({
       type: 'danger'
     });
     if (!userConfirmed) return;
-    
+
     setPendingLineId(line.id);
     try {
       await removeFromCart(line.id);
@@ -103,7 +103,7 @@ const Cart = ({
 
   const clearCart = async () => {
     if (!items.length) return;
-    
+
     const userConfirmed = await confirm({
       title: 'Clear Cart',
       message: 'Are you sure you want to remove all items from your cart? This action cannot be undone.',
@@ -111,7 +111,7 @@ const Cart = ({
       type: 'danger'
     });
     if (!userConfirmed) return;
-    
+
     setClearing(true);
     try {
       const copy = [...items];
@@ -135,10 +135,10 @@ const Cart = ({
     setCheckoutStep('checkout');
   };
 
-  // New function to submit order to backend API
+
   const submitOrder = async (paymentMethod) => {
     setClearing(true);
-  
+
     try {
       const token = localStorage.getItem('token');
       if (!token) {
@@ -146,7 +146,7 @@ const Cart = ({
         onNavigateToHome();
         return;
       }
-  
+
       const response = await fetch('http://127.0.0.1:5000/api/orders/', {
         method: 'POST',
         headers: {
@@ -161,11 +161,11 @@ const Cart = ({
           customer_address: checkoutData.address
         })
       });
-  
+
       const data = await response.json();
-  
+
       if (response.ok) {
-        // Refresh cart after successful order
+
         await fetchCart();
         showToast({ type: 'success', message: 'Order placed successfully!' });
         setCheckoutStep('success');
@@ -180,10 +180,10 @@ const Cart = ({
     }
   };
 
-  // Updated handlePayment function with mock modal for EasyPaisa/JazzCash
+
   const handlePayment = async (e) => {
     e.preventDefault();
-    
+
     if (!checkoutData.name || !checkoutData.email || !checkoutData.phone || !checkoutData.address) {
       showToast({ type: 'warning', message: 'Please fill all required fields' });
       return;
@@ -197,8 +197,8 @@ const Cart = ({
     }
 
     let paymentMethod = checkoutData.paymentMethod;
-    
-    // For EasyPaisa and JazzCash, show mock payment modal first
+
+
     if (paymentMethod === 'easypaisa' || paymentMethod === 'jazzcash') {
       setPendingOrderData({
         payment_method: paymentMethod,
@@ -211,11 +211,11 @@ const Cart = ({
       return;
     }
 
-    // For Cash on Delivery, proceed directly
+
     await submitOrder(paymentMethod);
   };
 
-  // Handle successful mock payment
+
   const handleMockPaymentSuccess = async () => {
     if (pendingOrderData) {
       await submitOrder(pendingOrderData.payment_method);
@@ -226,7 +226,7 @@ const Cart = ({
   if (checkoutStep === 'success') {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
-        <Header 
+        <Header
           cartCount={totalItemCount}
           wishlistCount={Storage.getWishlist().length}
           onLogout={onLogout}
@@ -236,7 +236,7 @@ const Cart = ({
           onCartOpen={onNavigateToCart}
           onAboutOpen={onNavigateToAbout}
         />
-        
+
         <div className="container mx-auto px-4 py-8">
           <RevealSection>
             <button
@@ -297,7 +297,7 @@ const Cart = ({
   if (checkoutStep === 'checkout') {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
-        <Header 
+        <Header
           cartCount={totalItemCount}
           wishlistCount={Storage.getWishlist().length}
           onLogout={onLogout}
@@ -307,7 +307,6 @@ const Cart = ({
           onCartOpen={onNavigateToCart}
           onAboutOpen={onNavigateToAbout}
         />
-        
         <div className="container mx-auto px-4 py-8">
           <RevealSection>
             <button
@@ -321,7 +320,7 @@ const Cart = ({
             <div className="max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
               <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50">
                 <h3 className="text-2xl font-bold text-white mb-6">Checkout Details</h3>
-                
+
                 <form onSubmit={handlePayment} className="space-y-4">
                   <div>
                     <label className="block text-gray-300 mb-2">Full Name *</label>
@@ -382,7 +381,7 @@ const Cart = ({
                         <FaWallet className="text-green-500" />
                         <span className="text-white">Cash on Delivery</span>
                       </label>
-                      
+
                       <label className="flex items-center gap-3 p-3 bg-gray-700 rounded-lg cursor-pointer hover:bg-gray-600">
                         <input
                           type="radio"
@@ -397,7 +396,7 @@ const Cart = ({
                         </div>
                         <span className="text-white">EasyPaisa</span>
                       </label>
-                      
+
                       <label className="flex items-center gap-3 p-3 bg-gray-700 rounded-lg cursor-pointer hover:bg-gray-600">
                         <input
                           type="radio"
@@ -427,7 +426,7 @@ const Cart = ({
 
               <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50">
                 <h3 className="text-2xl font-bold text-white mb-6">Order Summary</h3>
-                
+
                 <div className="space-y-4 mb-6">
                   {items.map(line => {
                     const p = productOf(line);
@@ -469,8 +468,8 @@ const Cart = ({
             </div>
           </RevealSection>
         </div>
-        
-        {/* Mock Payment Modal */}
+
+        { }
         <MockPaymentModal
           isOpen={showPaymentModal}
           onClose={() => {
@@ -487,7 +486,7 @@ const Cart = ({
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
-      <Header 
+      <Header
         cartCount={totalItemCount}
         wishlistCount={Storage.getWishlist().length}
         onLogout={onLogout}
@@ -497,7 +496,7 @@ const Cart = ({
         onCartOpen={onNavigateToCart}
         onAboutOpen={onNavigateToAbout}
       />
-      
+
       <div className="container mx-auto px-4 py-8">
         <RevealSection>
           <button
@@ -543,7 +542,7 @@ const Cart = ({
                   <p className="text-gray-400">Review your items and proceed to checkout</p>
                 </div>
               </div>
-              
+
               {items.length > 0 && (
                 <button
                   type="button"
@@ -578,14 +577,14 @@ const Cart = ({
                     const unit = typeof p.price === 'number' ? p.price : 0;
                     const busy = pendingLineId === line.id || clearing;
                     return (
-                      <div 
+                      <div
                         key={line.id}
                         className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all duration-300 group"
                       >
                         <div className="flex flex-col md:flex-row gap-6">
                           <div className="md:w-32 md:h-32 w-full h-48 rounded-xl overflow-hidden">
-                            <img 
-                              src={p.image_url || 'https://via.placeholder.com/300?text=Product'} 
+                            <img
+                              src={p.image_url || 'https://via.placeholder.com/300?text=Product'}
                               alt={p.name || 'Product'}
                               className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                             />
@@ -649,7 +648,7 @@ const Cart = ({
               <div className="lg:col-span-1">
                 <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50 sticky top-8">
                   <h3 className="text-2xl font-bold text-white mb-6">Order Summary</h3>
-                  
+
                   <div className="space-y-4 mb-6">
                     <div className="flex justify-between text-gray-300">
                       <span>Subtotal</span>
@@ -670,7 +669,7 @@ const Cart = ({
                     </div>
                   </div>
 
-                  <button 
+                  <button
                     type="button"
                     onClick={handleCheckout}
                     disabled={items.length === 0 || loading}

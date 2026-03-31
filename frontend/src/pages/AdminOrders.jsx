@@ -56,12 +56,12 @@ const AdminOrders = ({ onNavigateToHome }) => {
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
-    // Add confirmation before updating status
+
     const isCancel = newStatus === 'cancelled';
     const userConfirmed = await confirm({
       title: isCancel ? 'Cancel Order' : 'Update Order Status',
-      message: isCancel 
-        ? 'Are you sure you want to cancel this order? This action will notify the customer.' 
+      message: isCancel
+        ? 'Are you sure you want to cancel this order? This action will notify the customer.'
         : `Are you sure you want to change the status to ${newStatus.toUpperCase()}?`,
       confirmText: isCancel ? 'Yes, Cancel Order' : 'Update Status',
       type: isCancel ? 'danger' : 'info'
@@ -86,7 +86,7 @@ const AdminOrders = ({ onNavigateToHome }) => {
       const data = await response.json();
 
       if (response.ok) {
-        setOrders(prev => prev.map(order => 
+        setOrders(prev => prev.map(order =>
           order.id === orderId ? { ...order, status: newStatus } : order
         ));
         showToast({ type: 'success', message: `Order #${data.order.order_number} status updated to ${newStatus}` });
@@ -164,7 +164,7 @@ const AdminOrders = ({ onNavigateToHome }) => {
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-7xl mx-auto">
-          {/* Header */}
+
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center gap-3">
               <button
@@ -193,17 +193,16 @@ const AdminOrders = ({ onNavigateToHome }) => {
             </button>
           </div>
 
-          {/* Filter Tabs */}
+
           <div className="flex flex-wrap gap-3 mb-6">
             {filters.map((filter) => (
               <button
                 key={filter.key}
                 onClick={() => setActiveFilter(filter.key)}
-                className={`px-4 py-2 rounded-lg transition-all duration-200 ${
-                  activeFilter === filter.key
-                    ? 'bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg'
-                    : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
-                }`}
+                className={`px-4 py-2 rounded-lg transition-all duration-200 ${activeFilter === filter.key
+                  ? 'bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg'
+                  : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
+                  }`}
               >
                 {filter.label}
                 <span className="ml-2 px-2 py-0.5 text-xs rounded-full bg-gray-800/50">
@@ -213,7 +212,7 @@ const AdminOrders = ({ onNavigateToHome }) => {
             ))}
           </div>
 
-          {/* Orders List */}
+
           {loading ? (
             <div className="py-12 flex justify-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500"></div>
@@ -236,7 +235,7 @@ const AdminOrders = ({ onNavigateToHome }) => {
                   key={order.id}
                   className="bg-gray-800/50 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all"
                 >
-                  {/* Order Header */}
+
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
                     <div>
                       <p className="text-gray-400 text-sm">Order #{order.order_number}</p>
@@ -253,7 +252,7 @@ const AdminOrders = ({ onNavigateToHome }) => {
                     </div>
                   </div>
 
-                  {/* Customer Info */}
+
                   <div className="border-t border-gray-700 pt-4 mb-4">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
                       <div>
@@ -276,7 +275,7 @@ const AdminOrders = ({ onNavigateToHome }) => {
                     </div>
                   </div>
 
-                  {/* Items Preview */}
+
                   <div className="border-t border-gray-700 pt-4 mb-4">
                     <p className="text-gray-400 text-sm mb-2">
                       Items: {order.items?.length || 0} item(s)
@@ -293,7 +292,7 @@ const AdminOrders = ({ onNavigateToHome }) => {
                     </div>
                   </div>
 
-                  {/* Action Buttons */}
+
                   <div className="border-t border-gray-700 pt-4 flex flex-wrap gap-3 justify-between items-center">
                     <div className="flex gap-2">
                       <button
@@ -304,7 +303,7 @@ const AdminOrders = ({ onNavigateToHome }) => {
                         {showOrderDetails === order.id ? 'Hide Details' : 'View Details'}
                       </button>
                     </div>
-                    
+
                     <div className="flex gap-2">
                       {getStatusOptions(order.status).map((option) => {
                         const Icon = option.icon;
@@ -327,7 +326,7 @@ const AdminOrders = ({ onNavigateToHome }) => {
                     </div>
                   </div>
 
-                  {/* Expanded Order Details */}
+
                   {showOrderDetails === order.id && (
                     <div className="mt-4 p-4 bg-gray-700/30 rounded-xl border border-gray-600">
                       <h4 className="text-white font-bold mb-3">Order Items</h4>

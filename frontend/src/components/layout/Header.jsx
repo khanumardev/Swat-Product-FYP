@@ -1,8 +1,8 @@
 import React from 'react';
 import { FaUser, FaHistory, FaHeart, FaShoppingCart, FaSignOutAlt } from 'react-icons/fa';
 
-const Header = ({ 
-  cartCount, 
+const Header = ({
+  cartCount,
   wishlistCount,
   onLogout,
   onProfileOpen,
@@ -12,7 +12,7 @@ const Header = ({
   onAboutOpen,
   isAdmin = false
 }) => {
-  // Prevent event bubbling and ensure functions are called
+
   const handleNavigation = (navigateFunction) => (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -23,16 +23,16 @@ const Header = ({
 
   return (
     <header className="sticky top-0 z-50 backdrop-blur-sm">
-      {/* Top Bar - Hide if Admin */}
+
       {!isAdmin && (
         <div className="bg-gradient-to-r from-orange-500 via-pink-500 to-purple-600 text-white py-3 animate-gradient-x">
           <div className="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-3">
             <div className="text-sm font-medium tracking-wide animate-pulse-slow">
               🎉 Welcome to Swat Products! Exclusive deals await you!
             </div>
-            
+
             <div className="flex flex-wrap justify-center gap-4 text-sm">
-              <button 
+              <button
                 onClick={handleNavigation(onProfileOpen)}
                 className="flex items-center gap-2 hover:text-orange-200 transition-all duration-300 hover:scale-105 group"
               >
@@ -42,16 +42,16 @@ const Header = ({
                 </div>
                 <span>Profile</span>
               </button>
-              
-              <button 
+
+              <button
                 onClick={handleNavigation(onHistoryOpen)}
                 className="flex items-center gap-2 hover:text-orange-200 transition-all duration-300 hover:scale-105 group"
               >
                 <FaHistory className="group-hover:rotate-180 transition-transform duration-700" />
                 <span>History</span>
               </button>
-              
-              <button 
+
+              <button
                 onClick={handleNavigation(onWishlistOpen)}
                 className="flex items-center gap-2 hover:text-orange-200 transition-all duration-300 hover:scale-105 group relative"
               >
@@ -63,8 +63,8 @@ const Header = ({
                   </span>
                 )}
               </button>
-              
-              <button 
+
+              <button
                 onClick={handleNavigation(onCartOpen)}
                 className="flex items-center gap-2 hover:text-orange-200 transition-all duration-300 hover:scale-105 group relative"
               >
@@ -81,11 +81,11 @@ const Header = ({
         </div>
       )}
 
-      {/* Main Header */}
+
       <div className="bg-gray-800/95 py-5 shadow-2xl border-b border-gray-700/50">
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            {/* Logo with animation */}
+
             <div className="flex items-center gap-4">
               <div className="relative">
                 <div className="absolute -inset-4 bg-gradient-to-r from-orange-500 to-pink-500 rounded-full blur-xl opacity-30 animate-pulse"></div>
@@ -94,14 +94,14 @@ const Header = ({
                 </h1>
               </div>
             </div>
-            
-            {/* Navigation - Hide if Admin */}
+
+
             {!isAdmin && (
               <nav className="hidden md:block">
                 <ul className="flex gap-8">
                   <li>
-                    <a 
-                      href="#dashboard" 
+                    <a
+                      href="#dashboard"
                       className="text-gray-300 hover:text-orange-400 transition-all duration-300 font-medium group relative"
                     >
                       Dashboard
@@ -109,7 +109,7 @@ const Header = ({
                     </a>
                   </li>
                   <li>
-                    <button 
+                    <button
                       onClick={handleNavigation(onAboutOpen)}
                       className="text-gray-300 hover:text-orange-400 transition-all duration-300 font-medium group relative"
                     >
@@ -118,8 +118,8 @@ const Header = ({
                     </button>
                   </li>
                   <li>
-                    <a 
-                      href="#our-products" 
+                    <a
+                      href="#our-products"
                       className="text-gray-300 hover:text-orange-400 transition-all duration-300 font-medium group relative"
                     >
                       Products
@@ -129,9 +129,9 @@ const Header = ({
                 </ul>
               </nav>
             )}
-            
-            {/* Logout Button */}
-            <button 
+
+
+            <button
               onClick={handleNavigation(onLogout)}
               className="group relative overflow-hidden bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-6 py-2.5 rounded-lg transition-all duration-300 shadow-lg hover:shadow-2xl hover:scale-105"
             >
@@ -142,8 +142,8 @@ const Header = ({
               <div className="absolute inset-0 bg-white/10 translate-x-full group-hover:translate-x-0 transition-transform duration-500"></div>
             </button>
           </div>
-          
-          {/* Mobile Navigation - Hide if Admin */}
+
+
           {!isAdmin && (
             <nav className="md:hidden mt-4">
               <ul className="flex justify-center gap-6">

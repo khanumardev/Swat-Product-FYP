@@ -3,7 +3,7 @@ import { FaEnvelope, FaLock, FaEye, FaEyeSlash } from 'react-icons/fa';
 import RevealSection from '../components/ui/RevealSection';
 
 const ForgotPassword = ({ onNavigateToLogin }) => {
-  const [step, setStep] = useState('email'); // 'email' or 'reset'
+  const [step, setStep] = useState('email');
   const [email, setEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -18,7 +18,7 @@ const ForgotPassword = ({ onNavigateToLogin }) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-    
+
     if (!email) {
       setError('Email is required');
       setLoading(false);
@@ -95,7 +95,7 @@ const ForgotPassword = ({ onNavigateToLogin }) => {
     }
   };
 
-  // Step 1: Enter Email
+
   if (step === 'email') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 px-4">
@@ -159,7 +159,7 @@ const ForgotPassword = ({ onNavigateToLogin }) => {
     );
   }
 
-  // Step 2: Reset Password
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 px-4">
       <RevealSection>

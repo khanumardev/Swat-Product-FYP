@@ -6,10 +6,7 @@ from models.user import User
 
 
 def create_jwt_token(user_id: int, email: str) -> str:
-    """
-    Create a signed JWT containing user_id and email.
-    Expiry is controlled by JWT_EXPIRY_HOURS in config (default 24h).
-    """
+
     expiry_hours = current_app.config.get("JWT_EXPIRY_HOURS", 24)
     payload = {
         "user_id": user_id,
@@ -25,11 +22,7 @@ def create_jwt_token(user_id: int, email: str) -> str:
 
 
 def verify_jwt_token(token: str) -> dict:
-    """
-    Verify and decode a JWT. Raises:
-      - jwt.ExpiredSignatureError  → token has expired
-      - jwt.InvalidTokenError      → token is invalid / tampered
-    """
+
     return jwt.decode(
         token,
         current_app.config["JWT_SECRET_KEY"],
@@ -37,27 +30,17 @@ def verify_jwt_token(token: str) -> dict:
     )
 
 def generate_token(user_id: int, email: str) -> str:
-    """Backward-compatible alias for create_jwt_token()."""
+
     return create_jwt_token(user_id=user_id, email=email)
 
 
 def decode_token(token: str) -> dict:
-    """Backward-compatible alias for verify_jwt_token()."""
+
     return verify_jwt_token(token)
 
 
 def login_required(f):
-    """
-    Route decorator — rejects requests that don't carry a valid Bearer token.
 
-    Injects `current_user_id` as a keyword arg into the wrapped view.
-
-    Usage:
-        @blueprint.route("/protected")
-        @login_required
-        def protected(current_user_id):
-            ...
-    """
     @wraps(f)
     def decorated(*args, **kwargs):
         auth_header = request.headers.get("Authorization", "")
@@ -80,11 +63,7 @@ def login_required(f):
 
 
 def admin_required(f):
-    """
-    Route decorator — requires a valid JWT and an admin user.
 
-    Injects `current_user_id` as a keyword arg into the wrapped view (same as login_required).
-    """
     @wraps(f)
     def decorated(*args, **kwargs):
         auth_header = request.headers.get("Authorization", "")

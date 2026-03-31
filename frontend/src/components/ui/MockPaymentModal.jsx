@@ -8,7 +8,7 @@ const MockPaymentModal = ({ isOpen, onClose, onSuccess, amount, method }) => {
 
   const handlePay = async () => {
     setProcessing(true);
-    // Simulate payment processing
+
     await new Promise(resolve => setTimeout(resolve, 2000));
     setProcessing(false);
     onSuccess();

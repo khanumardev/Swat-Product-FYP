@@ -21,7 +21,7 @@ export const ConfirmProvider = ({ children }) => {
         cancelText: 'Cancel',
     });
 
-    // We use a ref to store the promise resolution functions
+
     const resolveRef = useRef(null);
 
     const confirm = useCallback((options = {}) => {
@@ -34,7 +34,7 @@ export const ConfirmProvider = ({ children }) => {
             cancelText: options.cancelText || 'Cancel',
         });
 
-        // Return a promise that will be resolved when the user interacts with the modal
+
         return new Promise((resolve) => {
             resolveRef.current = resolve;
         });

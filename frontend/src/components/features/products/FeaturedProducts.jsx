@@ -3,13 +3,13 @@ import ProductCard from './ProductCard';
 import { useCart } from '../../../context/CartContext';
 
 const FeaturedProducts = ({ onAddToCart, onAddToWishlist, onProductSelectForSetup, products, isAdmin = false }) => {
-  const { addToCart } = useCart();  // Add this line to use cart context directly
+  const { addToCart } = useCart();
 
   const handleAddToCart = async (product) => {
     if (onAddToCart) {
       onAddToCart(product);
     } else {
-      // Fallback to direct cart context
+
       try {
         await addToCart(product.id, 1);
       } catch (error) {

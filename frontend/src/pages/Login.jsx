@@ -20,56 +20,56 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
   });
   const [isMounted, setIsMounted] = useState(false);
 
-  // Mount animation
+
   useEffect(() => {
     setIsMounted(true);
     return () => setIsMounted(false);
   }, []);
 
-  // Load remembered email from localStorage
+
   useEffect(() => {
     const remembered = localStorage.getItem('rememberMe') === 'true';
     const savedEmail = localStorage.getItem('email') || '';
-    
+
     if (remembered && savedEmail) {
       setFormData(prev => ({ ...prev, email: savedEmail }));
       setRememberMe(true);
     }
   }, []);
 
-  // Password visibility toggle
+
   const togglePasswordVisibility = () => {
     setShowPassword(!showPassword);
   };
 
-  // Email validation
+
   const validateEmail = (email) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
   };
 
-  // Password validation
+
   const validatePassword = (password) => {
     return password.length >= 6;
   };
 
-  // Real-time validation on input change
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    
-    // Clear error when user starts typing
+
+
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }
   };
 
-  // Form submission
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
 
-    // Final validation
+
     let isValid = true;
     const newErrors = { email: '', password: '' };
 
@@ -89,7 +89,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
       return;
     }
 
-    // Handle "Remember Me" functionality
+
     if (rememberMe) {
       localStorage.setItem('rememberMe', 'true');
       localStorage.setItem('email', formData.email);
@@ -98,17 +98,17 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
       localStorage.removeItem('email');
     }
 
-    // Mock authentication (replace with actual API call)
+
     if (formData.email === "admin@gmail.com" && formData.password === "BandaiAdmin2003") {
-      // Admin login
+
       if (onLoginSuccess) {
-        onLoginSuccess(true); // Pass isAdmin = true
+        onLoginSuccess(true);
       }
     } else {
       try {
         await login(formData.email, formData.password);
         if (onLoginSuccess) {
-          onLoginSuccess(false); // Pass isAdmin = false
+          onLoginSuccess(false);
         }
       } catch (e) {
         showToast({ type: 'error', message: e?.message || "Invalid Email or Password" });
@@ -119,7 +119,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
     setIsLoading(false);
   };
 
-  // Social login handlers
+
   const handleGoogleLogin = (e) => {
     e.preventDefault();
     setIsLoading(true);
@@ -138,7 +138,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
     showToast({ type: 'info', message: 'Facebook login coming soon!' });
   };
 
-  // Forgot password handler - Navigate to Forgot Password page
+
   const handleForgotPassword = (e) => {
     e.preventDefault();
     if (onNavigateToForgotPassword) {
@@ -146,7 +146,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
     }
   };
 
-  // Create account handler
+
   const handleCreateAccount = (e) => {
     e.preventDefault();
     if (onNavigateToSignup) {
@@ -156,17 +156,17 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 flex items-center justify-center p-4">
-      {/* Animated background elements */}
+
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-gradient-to-r from-orange-500/5 to-pink-500/5 rounded-full blur-3xl"></div>
         <div className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-gradient-to-r from-blue-500/5 to-purple-500/5 rounded-full blur-3xl"></div>
       </div>
 
-      {/* Login Card */}
+    
       <RevealSection>
         <div className="bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-2xl p-8 w-full max-w-md border border-gray-700/50">
-          
-          {/* Header */}
+
+      
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4">
               <div className="h-16 w-16 bg-gradient-to-br from-orange-500 to-pink-500 rounded-xl flex items-center justify-center shadow-lg">
@@ -177,10 +177,10 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
             <p className="text-gray-400">Please enter your details.</p>
           </div>
 
-          {/* Login Form */}
+      
           <form onSubmit={handleSubmit} className="space-y-4">
-            
-            {/* Email Input */}
+
+         
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
                 Email
@@ -202,7 +202,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
               )}
             </div>
 
-            {/* Password Input */}
+         
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
                 Password
@@ -231,7 +231,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
               )}
             </div>
 
-            {/* Remember Me & Forgot Password */}
+           
             <div className="flex items-center justify-between text-sm">
               <label className="flex items-center space-x-2 cursor-pointer">
                 <input
@@ -250,7 +250,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
               </button>
             </div>
 
-            {/* Login Button */}
+     
             <button
               type="submit"
               disabled={isLoading}
@@ -270,14 +270,14 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
             </button>
           </form>
 
-          {/* Divider */}
+        
           <div className="flex items-center my-6">
             <div className="flex-grow border-t border-gray-700"></div>
             <span className="mx-4 text-sm text-gray-400">Or login with</span>
             <div className="flex-grow border-t border-gray-700"></div>
           </div>
 
-          {/* Social Login Buttons */}
+          
           <div className="grid grid-cols-2 gap-3 mb-6">
             <button
               onClick={handleGoogleLogin}
@@ -295,7 +295,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
             </button>
           </div>
 
-          {/* Create Account Link */}
+          
           <div className="text-center">
             <p className="text-gray-400">
               Don't have an account?{' '}

@@ -11,7 +11,7 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
-    identifier: 'admin@example.com',  // Changed from 'username' to 'identifier'
+    identifier: 'admin@example.com',
     password: 'admin123'
   });
   const [errors, setErrors] = useState({
@@ -26,7 +26,7 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    
+
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }
@@ -56,10 +56,10 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
     }
 
     try {
-      // Use identifier (can be email OR username)
+
       await login(formData.identifier, formData.password);
-      
-      // user may not be updated synchronously; check via localStorage auth flag + admin flag from token hydration
+
+
       const isAdmin = (user && user.is_admin) || false;
       if (!isAdmin) {
         Storage.setAdmin(false);
@@ -86,7 +86,7 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
 
       <RevealSection>
         <div className="bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-2xl p-8 w-full max-w-md border border-gray-700/50">
-          
+
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4">
               <div className="h-16 w-16 bg-gradient-to-br from-orange-500 to-pink-500 rounded-xl flex items-center justify-center shadow-lg">
@@ -98,7 +98,7 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            
+
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
                 Email or Username
@@ -166,7 +166,7 @@ const AdminLogin = ({ onLoginSuccess, onBackToLogin }) => {
               )}
             </button>
           </form>
-          
+
           <div className="text-center mt-6">
             <button
               onClick={onBackToLogin}

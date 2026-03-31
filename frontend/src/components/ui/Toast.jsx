@@ -30,7 +30,7 @@ const Toast = ({ toast, onRemove }) => {
     const { icon, bg, border } = config[type] || config.info;
 
     return (
-        <div 
+        <div
             className={`${bg} ${border} pointer-events-auto min-w-[300px] max-w-md p-4 rounded-xl shadow-2xl border flex items-start gap-4 text-white animate-slide-right transform transition-all duration-300 hover:scale-[1.02] active:scale-95`}
             role="alert"
         >
@@ -40,7 +40,7 @@ const Toast = ({ toast, onRemove }) => {
             <div className="flex-1 text-sm font-medium leading-relaxed">
                 {message}
             </div>
-            <button 
+            <button
                 onClick={() => onRemove(id)}
                 className="shrink-0 text-white/70 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/10"
                 aria-label="Close"

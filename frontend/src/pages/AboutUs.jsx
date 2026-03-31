@@ -5,27 +5,26 @@ import RevealSection from '../components/ui/RevealSection';
 import { FaRocket, FaShieldAlt, FaMicrochip, FaUsers, FaQuoteLeft, FaGithub, FaLinkedin, FaTwitter, FaCheckCircle, FaLock, FaPaintBrush, FaGlobe, FaArrowLeft } from 'react-icons/fa';
 import { Storage } from '../utils/storage';
 
-const AboutUs = ({ 
-  onNavigateToHome, 
-  onNavigateToProfile, 
-  onNavigateToHistory, 
-  onNavigateToWishlist, 
+const AboutUs = ({
+  onNavigateToHome,
+  onNavigateToProfile,
+  onNavigateToHistory,
+  onNavigateToWishlist,
   onNavigateToCart,
   onAboutOpen,
-  onLogout 
+  onLogout
 }) => {
   const cartCount = Storage.getCart().reduce((sum, item) => sum + (item.quantity || 1), 0);
   const wishlistCount = Storage.getWishlist().length;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900 text-white overflow-hidden">
-      {/* Animated Background Elements */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-gradient-to-r from-orange-500/5 to-pink-500/5 rounded-full blur-3xl animate-pulse"></div>
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-gradient-to-r from-purple-500/5 to-blue-500/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
       </div>
 
-      <Header 
+      <Header
         cartCount={cartCount}
         wishlistCount={wishlistCount}
         onLogout={onLogout}
@@ -37,9 +36,9 @@ const AboutUs = ({
       />
 
       <main className="container mx-auto px-4 py-8 max-w-7xl">
-        
+
         <RevealSection>
-          {/* Back Button */}
+         
           <button
             onClick={onNavigateToHome}
             className="mb-8 flex items-center gap-2 text-orange-400 hover:text-orange-300 transition group"
@@ -49,7 +48,7 @@ const AboutUs = ({
           </button>
         </RevealSection>
 
-        {/* HERO SECTION */}
+       
         <RevealSection className="text-center mb-24 stagger-1">
           <h1 className="text-5xl md:text-7xl font-bold mb-6">
             <span className="bg-gradient-to-r from-orange-400 via-pink-400 to-purple-400 bg-clip-text text-transparent animate-gradient">
@@ -65,7 +64,7 @@ const AboutUs = ({
           </p>
         </RevealSection>
 
-        {/* STORY SECTION */}
+       
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center mb-24">
           <RevealSection className="stagger-2">
             <h2 className="text-4xl md:text-5xl font-bold mb-6 text-white">
@@ -91,7 +90,7 @@ const AboutUs = ({
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2.5rem] p-12 border border-gray-700/50 hover:border-orange-500/30 transition-all duration-500 shadow-2xl relative group">
               <FaQuoteLeft className="absolute top-8 left-8 text-6xl text-orange-500/10 group-hover:text-orange-500/20 transition-colors" />
               <h3 className="text-2xl md:text-3xl font-serif italic font-light leading-relaxed mb-10 pl-8 text-gray-300 z-10 relative">
-                "I built the platform I wished existed when I was <br/><span className="text-orange-400 font-bold not-italic font-sans">drowning in endless shopping tabs.</span>"
+                "I built the platform I wished existed when I was <br /><span className="text-orange-400 font-bold not-italic font-sans">drowning in endless shopping tabs.</span>"
               </h3>
               <div className="flex items-center gap-4 pl-8">
                 <div className="w-14 h-14 bg-gradient-to-br from-orange-500 to-pink-500 rounded-full flex items-center justify-center font-bold text-xl text-white shadow-lg shadow-orange-500/20">
@@ -106,7 +105,7 @@ const AboutUs = ({
           </RevealSection>
         </div>
 
-        {/* STATS SECTION */}
+       
         <RevealSection className="mb-24 stagger-4">
           <div className="bg-gradient-to-r from-gray-800/60 to-gray-900/60 backdrop-blur-md rounded-3xl p-12 border border-gray-700/50 shadow-2xl">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
@@ -130,11 +129,11 @@ const AboutUs = ({
           </div>
         </RevealSection>
 
-        {/* TEAM SECTION */}
+       
         <RevealSection className="mb-24 stagger-5">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-4 text-white">
-              Small team.<br/>
+              Small team.<br />
               <span className="bg-gradient-to-r from-orange-400 via-pink-400 to-purple-400 bg-clip-text text-transparent animate-gradient">
                 Big ambition.
               </span>
@@ -143,7 +142,7 @@ const AboutUs = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Team Member 1 */}
+           
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2rem] p-8 border border-gray-700/50 hover:border-orange-500/30 transition-all duration-300 hover:-translate-y-2 group">
               <div className="w-20 h-20 bg-gradient-to-br from-orange-500 to-pink-500 rounded-2xl flex items-center justify-center font-bold text-3xl text-white mb-6 shadow-lg shadow-orange-500/20 group-hover:scale-110 transition-transform">
                 UK
@@ -160,7 +159,7 @@ const AboutUs = ({
               </div>
             </div>
 
-            {/* Team Member 2 */}
+           
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2rem] p-8 border border-gray-700/50 hover:border-purple-500/30 transition-all duration-300 hover:-translate-y-2 group">
               <div className="w-20 h-20 bg-gradient-to-br from-purple-500 to-blue-500 rounded-2xl flex items-center justify-center font-bold text-3xl text-white mb-6 shadow-lg shadow-purple-500/20 group-hover:scale-110 transition-transform">
                 AF
@@ -176,7 +175,7 @@ const AboutUs = ({
               </div>
             </div>
 
-            {/* Team Member 3 */}
+           
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2rem] p-8 border border-gray-700/50 hover:border-pink-500/30 transition-all duration-300 hover:-translate-y-2 group">
               <div className="w-20 h-20 bg-gradient-to-br from-pink-500 to-red-500 rounded-2xl flex items-center justify-center font-bold text-3xl text-white mb-6 shadow-lg shadow-pink-500/20 group-hover:scale-110 transition-transform">
                 AK
@@ -194,11 +193,11 @@ const AboutUs = ({
           </div>
         </RevealSection>
 
-        {/* VALUES SECTION */}
+       
         <RevealSection className="mb-24 stagger-6">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-4 text-white">
-              Our values. <br/>
+              Our values. <br />
               <span className="bg-gradient-to-r from-orange-400 via-pink-400 to-purple-400 bg-clip-text text-transparent animate-gradient">Not just words.</span>
             </h2>
           </div>
@@ -223,11 +222,11 @@ const AboutUs = ({
           </div>
         </RevealSection>
 
-        {/* TIMELINE SECTION */}
+       
         <RevealSection className="mb-24 stagger-7 max-w-4xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-4 text-white">
-              From project idea<br/>
+              From project idea<br />
               <span className="bg-gradient-to-r from-orange-400 via-pink-400 to-purple-400 bg-clip-text text-transparent animate-gradient">
                 to product.
               </span>
@@ -236,37 +235,37 @@ const AboutUs = ({
 
           <div className="space-y-12 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-[2px] before:bg-gradient-to-b before:from-orange-500 before:via-pink-500 before:to-purple-500 before:opacity-30">
             {[
-  {
-    year: "Dec 2023",
-    title: "Problem Identified",
-    desc: "We observed that traditional e-commerce platforms overwhelm users with too many choices and lack personalized guidance. This sparked the idea of building a smarter, AI-driven shopping experience."
-  },
-  {
-    year: "Jan 2024",
-    title: "Research & Planning",
-    desc: "Explored modern web technologies and AI approaches. Designed system architecture using React for frontend, Flask for backend, and planned integration of intelligent recommendation systems."
-  },
-  {
-    year: "Feb 2024",
-    title: "Frontend Development",
-    desc: "Developed a modern, responsive UI with Tailwind CSS. Focused on user experience, accessibility, and clean component-based architecture for scalability."
-  },
-  {
-    year: "Mar 2024",
-    title: "AI Integration",
-    desc: "Built and tested AI models in Google Colab to provide smart product recommendations and intelligent search capabilities based on user behavior."
-  },
-  {
-    year: "Apr 2024",
-    title: "Backend & System Integration",
-    desc: "Implemented secure authentication, database management, and REST APIs using Flask. Connected frontend, backend, and AI modules into a unified system."
-  },
-  {
-    year: "Final Phase",
-    title: "Testing & Optimization",
-    desc: "Performed extensive testing, fixed bugs, and optimized performance. Prepared the system for final deployment and academic presentation."
-  }
-].map((item, idx) => (
+              {
+                year: "Dec 2023",
+                title: "Problem Identified",
+                desc: "We observed that traditional e-commerce platforms overwhelm users with too many choices and lack personalized guidance. This sparked the idea of building a smarter, AI-driven shopping experience."
+              },
+              {
+                year: "Jan 2024",
+                title: "Research & Planning",
+                desc: "Explored modern web technologies and AI approaches. Designed system architecture using React for frontend, Flask for backend, and planned integration of intelligent recommendation systems."
+              },
+              {
+                year: "Feb 2024",
+                title: "Frontend Development",
+                desc: "Developed a modern, responsive UI with Tailwind CSS. Focused on user experience, accessibility, and clean component-based architecture for scalability."
+              },
+              {
+                year: "Mar 2024",
+                title: "AI Integration",
+                desc: "Built and tested AI models in Google Colab to provide smart product recommendations and intelligent search capabilities based on user behavior."
+              },
+              {
+                year: "Apr 2024",
+                title: "Backend & System Integration",
+                desc: "Implemented secure authentication, database management, and REST APIs using Flask. Connected frontend, backend, and AI modules into a unified system."
+              },
+              {
+                year: "Final Phase",
+                title: "Testing & Optimization",
+                desc: "Performed extensive testing, fixed bugs, and optimized performance. Prepared the system for final deployment and academic presentation."
+              }
+            ].map((item, idx) => (
               <div key={idx} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
                 <div className="flex items-center justify-center w-5 h-5 rounded-full border-[4px] box-content border-gray-900 bg-gradient-to-r from-orange-500 to-pink-500 shadow-[0_0_15px_rgba(249,115,22,0.5)] shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
                 </div>
@@ -280,7 +279,7 @@ const AboutUs = ({
           </div>
         </RevealSection>
 
-        {/* Call to Action */}
+       
         <RevealSection className="bg-gradient-to-r from-gray-800/80 to-gray-900/80 backdrop-blur-md rounded-[3rem] p-12 text-center border border-gray-700/50 shadow-3xl stagger-8">
           <h2 className="text-4xl md:text-5xl font-bold mb-6 text-white leading-tight">
             Ready to simplify <br />
@@ -289,7 +288,7 @@ const AboutUs = ({
           <p className="text-gray-400 mb-10 text-lg">
             Join the countless users who have already upgraded their digital shopping experience.
           </p>
-          <button 
+          <button
             onClick={onNavigateToHome}
             className="bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white px-10 py-4 rounded-xl font-bold text-lg transition-all duration-300 hover:scale-105 shadow-xl hover:shadow-orange-500/30"
           >
