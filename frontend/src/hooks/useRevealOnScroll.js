@@ -8,7 +8,7 @@ export const useRevealOnScroll = (options = { threshold: 0.1, rootMargin: '0px' 
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
         setIsVisible(true);
-        // Once visible, we can stop observing
+        
         observer.unobserve(entry.target);
       }
     }, options);
@@ -25,7 +25,7 @@ export const useRevealOnScroll = (options = { threshold: 0.1, rootMargin: '0px' 
     };
   }, [options]);
 
-  // We use CSS classes for the animation logic
+  
   const revealClass = `reveal ${isVisible ? 'active' : ''}`;
 
   return { sectionRef, isVisible, revealClass };

@@ -37,7 +37,7 @@ const Alert = ({ type = 'info', message, duration = 3000, onClose }) => {
     const { icon, bg, border } = config[type] || config.info;
 
     return (
-        <div 
+        <div
             className={`${bg} ${border} w-full p-4 rounded-xl shadow-lg border flex items-start gap-3 text-white animate-fade-in transform transition-all duration-300 hover:scale-[1.01]`}
             role="alert"
         >
@@ -48,7 +48,7 @@ const Alert = ({ type = 'info', message, duration = 3000, onClose }) => {
                 {message}
             </div>
             {onClose && (
-                <button 
+                <button
                     onClick={onClose}
                     className="shrink-0 text-white/70 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/10"
                 >

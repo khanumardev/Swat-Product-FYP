@@ -1,9 +1,4 @@
-"""
-Seed an initial admin user for local development/testing.
 
-Run (from ai-ecommerce-backend/):
-  python seed_admin.py
-"""
 
 from app import create_app
 from extensions import db
@@ -41,6 +36,6 @@ def seed_admin():
 if __name__ == "__main__":
     app = create_app()
     with app.app_context():
-        import models  # noqa: F401 (register models)
+        import models
         db.create_all()
         seed_admin()

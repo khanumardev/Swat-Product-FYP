@@ -7,7 +7,7 @@ import RevealSection from '../components/ui/RevealSection';
 import { Storage } from '../utils/storage';
 import { useCart } from '../context/CartContext';
 
-const Wishlist = ({ 
+const Wishlist = ({
   onNavigateToHome,
   onNavigateToProfile,
   onNavigateToHistory,
@@ -20,18 +20,18 @@ const Wishlist = ({
   const { confirm } = useConfirm();
   const [wishlist, setWishlist] = useState([]);
 
-  // Load wishlist from storage on mount and listen for changes
+
   useEffect(() => {
     const loadWishlist = () => {
       const storedWishlist = Storage.getWishlist();
       setWishlist(storedWishlist);
     };
-    
+
     loadWishlist();
-    
-    // Listen for storage changes from other tabs/windows
+
+
     window.addEventListener('storage', loadWishlist);
-    
+
     return () => window.removeEventListener('storage', loadWishlist);
   }, []);
 
@@ -64,44 +64,44 @@ const Wishlist = ({
     }
   };
 
-// Update the useEffect to also listen for wishlist updates
-useEffect(() => {
-  const loadWishlist = () => {
-    const storedWishlist = Storage.getWishlist();
-    setWishlist(storedWishlist);
-  };
-  
-  loadWishlist();
-  
-  // Listen for storage changes from other tabs/windows
-  window.addEventListener('storage', loadWishlist);
-  // Listen for custom wishlist update events
-  window.addEventListener('wishlistUpdated', loadWishlist);
-  
-  return () => {
-    window.removeEventListener('storage', loadWishlist);
-    window.removeEventListener('wishlistUpdated', loadWishlist);
-  };
-}, []);
+
+  useEffect(() => {
+    const loadWishlist = () => {
+      const storedWishlist = Storage.getWishlist();
+      setWishlist(storedWishlist);
+    };
+
+    loadWishlist();
+
+
+    window.addEventListener('storage', loadWishlist);
+
+    window.addEventListener('wishlistUpdated', loadWishlist);
+
+    return () => {
+      window.removeEventListener('storage', loadWishlist);
+      window.removeEventListener('wishlistUpdated', loadWishlist);
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
-      <Header 
+      <Header
         cartCount={totalItemCount}
         wishlistCount={wishlist.length}
         onLogout={onLogout}
         onProfileOpen={onNavigateToProfile}
         onHistoryOpen={onNavigateToHistory}
-        onWishlistOpen={() => {}}
+        onWishlistOpen={() => { }}
         onCartOpen={onNavigateToCart}
         onAboutOpen={onNavigateToAbout}
       />
 
-      {/* Header wrapper */}
-      
+      { }
+
       <div className="container mx-auto px-4 py-8">
         <RevealSection>
-          {/* Back Button */}
+          { }
           <button
             onClick={onNavigateToHome}
             className="mb-8 flex items-center gap-2 text-orange-400 hover:text-orange-300 transition group"
@@ -110,7 +110,7 @@ useEffect(() => {
             Back to Home
           </button>
 
-          {/* Header */}
+          { }
           <div className="max-w-6xl mx-auto mb-8">
             <div className="flex items-center gap-3 mb-4">
               <div className="p-3 bg-gradient-to-r from-red-500/20 to-pink-500/20 rounded-xl">
@@ -126,7 +126,7 @@ useEffect(() => {
           </div>
         </RevealSection>
 
-        {/* Wishlist Items */}
+        { }
         <div className="max-w-6xl mx-auto">
           {wishlist.length === 0 ? (
             <RevealSection>
@@ -146,23 +146,23 @@ useEffect(() => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {wishlist.map((item, index) => (
                 <RevealSection key={item.id}>
-                  <div 
+                  <div
                     className="bg-gray-800/50 backdrop-blur-sm rounded-2xl overflow-hidden border border-gray-700/50 hover:border-red-500/50 transition-all duration-300 hover:scale-[1.02] group"
                   >
-                      {/* Image */}
-                      <div className="relative h-48 overflow-hidden">
-                        <img 
-                          src={item.image} 
-                          alt={item.name}
-                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                        />
-                        <button
-                          onClick={() => removeFromWishlist(item)}
-                          className="absolute top-3 right-3 bg-gray-900/80 hover:bg-red-500 text-white w-8 h-8 rounded-full flex items-center justify-center transition-colors"
-                        >
-                          <FaTimes />
-                        </button>
-                      </div>                  {/* Details */}
+                    { }
+                    <div className="relative h-48 overflow-hidden">
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                      />
+                      <button
+                        onClick={() => removeFromWishlist(item)}
+                        className="absolute top-3 right-3 bg-gray-900/80 hover:bg-red-500 text-white w-8 h-8 rounded-full flex items-center justify-center transition-colors"
+                      >
+                        <FaTimes />
+                      </button>
+                    </div>                  { }
                     <div className="p-5">
                       <div className="flex justify-between items-start mb-3">
                         <div>
@@ -174,7 +174,7 @@ useEffect(() => {
                         </span>
                       </div>
 
-                      {/* Actions */}
+                      { }
                       <div className="flex gap-3 mt-4">
                         <button
                           onClick={() => moveToCart(item)}

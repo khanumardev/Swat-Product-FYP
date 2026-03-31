@@ -4,7 +4,7 @@ import RevealSection from '../components/ui/RevealSection';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
-const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
+const Signup = ({ onNavigateToLogin, onSignupSuccess }) => {
   const { register } = useAuth();
   const { showToast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
@@ -20,13 +20,13 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
     confirmPassword: ''
   });
 
-  // Mount animation
+
   useEffect(() => {
     setIsMounted(true);
     return () => setIsMounted(false);
   }, []);
 
-  // Password visibility toggles
+
   const togglePasswordVisibility = () => {
     setShowPassword(!showPassword);
   };
@@ -35,36 +35,36 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
     setShowConfirmPassword(!showConfirmPassword);
   };
 
-  // Form validation
+
   const validateForm = () => {
     const { name, email, password, confirmPassword } = formData;
 
-    // Check empty fields
+
     if (!name || !email || !password || !confirmPassword) {
       setError('Please fill in all fields');
       return false;
     }
 
-    // Email validation
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       setError('Please enter a valid email address');
       return false;
     }
 
-    // Password length validation
+
     if (password.length < 6) {
       setError('Password must be at least 6 characters');
       return false;
     }
 
-    // Password match validation
+
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       return false;
     }
 
-    // Terms agreement validation
+
     if (!agreeTerms) {
       setError('You must agree to the terms and conditions');
       return false;
@@ -74,21 +74,21 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
     return true;
   };
 
-  // Handle input changes
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    
-    // Clear error when user starts typing
+
+
     if (error) {
       setError('');
     }
   };
 
-  // Form submission with animation
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!validateForm()) {
       return;
     }
@@ -104,7 +104,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
         onNavigateToLogin();
       }
 
-      // Reset form
+
       setFormData({
         name: '',
         email: '',
@@ -119,7 +119,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
     }
   };
 
-  // Social signup handlers
+
   const handleGoogleSignup = (e) => {
     e.preventDefault();
     showToast({ type: 'info', message: 'Please use Google login on the Login page.' });
@@ -130,7 +130,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
     showToast({ type: 'info', message: 'Facebook sign up coming soon!' });
   };
 
-  // Login navigation handler
+
   const handleLoginRedirect = (e) => {
     e.preventDefault();
     if (onNavigateToLogin) {
@@ -138,7 +138,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
     }
   };
 
-  // Terms links handlers
+
   const handleTermsClick = (e, type) => {
     e.preventDefault();
     showToast({ type: 'info', message: `${type} page coming soon!` });
@@ -146,17 +146,17 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
 
   return (
     <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4 animate-fade-in">
-      {/* Animated background elements */}
+      { }
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/4 right-1/4 w-64 h-64 bg-gradient-to-r from-orange-500/5 to-pink-500/5 rounded-full blur-3xl animate-pulse-slow"></div>
         <div className="absolute bottom-1/4 left-1/4 w-64 h-64 bg-gradient-to-r from-green-500/5 to-cyan-500/5 rounded-full blur-3xl animate-pulse-slow" style={{ animationDelay: '1s' }}></div>
       </div>
 
-      {/* Signup Card with slide-up animation */}
+      { }
       <RevealSection>
         <div className={`bg-gray-800/90 backdrop-blur-sm rounded-2xl shadow-2xl p-8 w-full max-w-md border border-gray-700/50 transform transition-all duration-700 ${isMounted ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'} hover-lift`}>
-          
-          {/* Header with animation */}
+
+          { }
           <div className="text-center mb-8 animate-slide-up" style={{ animationDelay: '0.1s' }}>
             <div className="flex justify-center mb-4 animate-bounce-slow">
               <div className="h-20 w-20 bg-gradient-to-br from-orange-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-2xl hover:scale-110 transition-transform duration-300">
@@ -169,7 +169,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
             <p className="text-gray-400 animate-slide-up" style={{ animationDelay: '0.3s' }}>Join us to start shopping</p>
           </div>
 
-          {/* Error Message with animation */}
+          { }
           {error && (
             <div className={`mb-4 p-3 bg-red-900/30 border border-red-700 rounded-xl animate-slide-right ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '0.4s' }}>
               <p className="text-red-400 text-sm flex items-center">
@@ -179,10 +179,10 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
             </div>
           )}
 
-          {/* Signup Form */}
+          { }
           <form onSubmit={handleSubmit} className="space-y-4">
-            
-            {/* Name Input with animation */}
+
+            { }
             <div className={`relative animate-slide-up ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '0.5s' }}>
               <FaUser className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               <input
@@ -196,7 +196,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
               />
             </div>
 
-            {/* Email Input with animation */}
+            { }
             <div className={`relative animate-slide-up ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '0.6s' }}>
               <FaEnvelope className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               <input
@@ -210,7 +210,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
               />
             </div>
 
-            {/* Password Input with animation */}
+            { }
             <div className={`relative animate-slide-up ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '0.7s' }}>
               <FaLock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               <input
@@ -231,7 +231,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
               </button>
             </div>
 
-            {/* Confirm Password Input with animation */}
+            { }
             <div className={`relative animate-slide-up ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '0.8s' }}>
               <FaLock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               <input
@@ -252,7 +252,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
               </button>
             </div>
 
-            {/* Terms Agreement with animation */}
+            { }
             <div className={`flex items-start space-x-3 mt-6 animate-slide-up ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '0.9s' }}>
               <input
                 type="checkbox"
@@ -280,7 +280,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
               </label>
             </div>
 
-            {/* Signup Button with animation */}
+            { }
             <div className={`animate-slide-up ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '1s' }}>
               <button
                 type="submit"
@@ -302,14 +302,14 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
             </div>
           </form>
 
-          {/* Divider with animation */}
+          { }
           <div className={`flex items-center my-6 animate-slide-up ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '1.1s' }}>
             <div className="flex-grow border-t border-gray-700"></div>
             <span className="mx-4 text-sm text-gray-400">Or sign up with</span>
             <div className="flex-grow border-t border-gray-700"></div>
           </div>
 
-          {/* Social Signup Buttons with animation */}
+          { }
           <div className={`grid grid-cols-2 gap-3 mb-6 animate-slide-up ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '1.2s' }}>
             <button
               onClick={handleGoogleSignup}
@@ -327,7 +327,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
             </button>
           </div>
 
-          {/* Login Link with animation */}
+          { }
           <div className={`text-center animate-slide-up ${isMounted ? 'opacity-100' : 'opacity-0'}`} style={{ animationDelay: '1.3s' }}>
             <p className="text-gray-400">
               Already have an account?{' '}
@@ -343,7 +343,7 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess  }) => {
         </div>
       </RevealSection>
 
-      {/* Floating elements */}
+      { }
       <div className="fixed bottom-8 left-8 text-gray-500 text-sm animate-fade-in" style={{ animationDelay: '1.5s' }}>
         Join our community today
       </div>

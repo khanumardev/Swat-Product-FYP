@@ -1,14 +1,8 @@
-"""
-Set `purpose` on existing products by exact name match.
 
-Run after migration (from ai-ecommerce-backend/):
-  python seed_product_purposes.py
-"""
 from app import create_app
 from extensions import db
 from models.product import Product
 
-# Exact product name -> purpose string (comma-separated where needed)
 PURPOSE_BY_NAME = {
     "Traditional Swat Shawl - Premium": "Office Work, Student",
     "Swat Wooden Handicraft Box": "Home Decor",
@@ -35,5 +29,5 @@ def seed():
 if __name__ == "__main__":
     app = create_app()
     with app.app_context():
-        import models  # noqa: F401
+        import models
         seed()

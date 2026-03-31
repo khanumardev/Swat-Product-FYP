@@ -52,7 +52,7 @@ const CategoriesCarousel = ({ categories, onCategorySelect }) => {
             </button>
           )}
         </div>
-        
+
         <div className="relative">
           <button
             onClick={prevSlide}
@@ -60,14 +60,14 @@ const CategoriesCarousel = ({ categories, onCategorySelect }) => {
           >
             <FaChevronLeft />
           </button>
-          
+
           <div className="overflow-hidden">
-            <div 
+            <div
               className="flex transition-transform duration-500 ease-out"
               style={{ transform: `translateX(-${currentSlide * 100}%)` }}
             >
               {categories.map((category, index) => (
-                <div 
+                <div
                   key={category.id}
                   className="w-full flex-shrink-0 px-2"
                   style={{ width: `${100 / visibleCount}%` }}
@@ -77,8 +77,8 @@ const CategoriesCarousel = ({ categories, onCategorySelect }) => {
                     className={`w-full bg-gray-700 rounded-xl overflow-hidden transition-all duration-300 shadow-lg hover:shadow-2xl group cursor-pointer ${selectedCategory === category.name ? 'ring-2 ring-orange-500 scale-105' : 'hover:scale-105'}`}
                   >
                     <div className="h-48 overflow-hidden">
-                      <img 
-                        src={category.image} 
+                      <img
+                        src={category.image}
                         alt={category.name}
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                       />
@@ -92,7 +92,7 @@ const CategoriesCarousel = ({ categories, onCategorySelect }) => {
               ))}
             </div>
           </div>
-          
+
           <button
             onClick={nextSlide}
             className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 bg-gradient-to-r from-orange-500 to-pink-500 text-white w-10 h-10 rounded-full flex items-center justify-center z-10 hover:scale-110 transition-all duration-300 shadow-lg"
@@ -100,7 +100,7 @@ const CategoriesCarousel = ({ categories, onCategorySelect }) => {
             <FaChevronRight />
           </button>
         </div>
-        
+
         <div className="flex justify-center mt-6 gap-2">
           {Array.from({ length: totalSlides }).map((_, index) => (
             <button

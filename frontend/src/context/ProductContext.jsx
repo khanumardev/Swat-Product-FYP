@@ -1,12 +1,8 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchApi } from '../utils/api';
 
-// Create the context
 export const ProductContext = createContext();
-
 const normalizeProduct = (p) => {
-  // Backend fields: image_url, featured, purpose, complete_setup_items
-  // Frontend components expect: image, isFeatured, completeSetupItems
   const featured = !!(p?.featured ?? p?.isFeatured);
   const image = p?.image || p?.image_url || 'https://via.placeholder.com/600x600?text=Product';
 
@@ -27,7 +23,7 @@ const normalizeProduct = (p) => {
     rating: typeof p?.rating === 'number' ? p.rating : 0,
     ratingCount: typeof p?.ratingCount === 'number' ? p.ratingCount : 0,
     tags: Array.isArray(p?.tags) ? p.tags : [],
-    // FIXED: Map backend field 'complete_setup_items' to frontend 'completeSetupItems'
+
     completeSetupItems: Array.isArray(p?.complete_setup_items) ? p.complete_setup_items : [],
   };
 };
@@ -41,7 +37,7 @@ function buildProductsPath(opts = {}) {
   return qs ? `products/?${qs}` : 'products/';
 }
 
-// Provider component
+
 export const ProductProvider = ({ children }) => {
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -89,7 +85,7 @@ export const ProductProvider = ({ children }) => {
     }
   }, []);
 
-  // Admin CRUD (uses fetchApi which auto-injects Bearer token)
+
   const addProduct = useCallback(async (productData) => {
     const payload = {
       name: productData?.name,
@@ -112,8 +108,8 @@ export const ProductProvider = ({ children }) => {
     const payload = { ...updates };
     if ('image' in payload && !('image_url' in payload)) payload.image_url = payload.image;
     if ('isFeatured' in payload && !('featured' in payload)) payload.featured = payload.isFeatured;
-    
-    // FIXED: Map frontend field to backend field name when sending to server
+
+
     if ('completeSetupItems' in payload) {
       payload.complete_setup_items = payload.completeSetupItems;
       delete payload.completeSetupItems;
@@ -127,78 +123,78 @@ export const ProductProvider = ({ children }) => {
     return updated;
   }, []);
 
- const deleteProduct = useCallback(async (productId) => {
-  try {
-    await fetchApi(`products/${productId}`, { method: 'DELETE' });
-    setProducts((prev) => prev.filter((p) => p.id !== productId));
-    return true;
-  } catch (error) {
-    console.error('Delete error:', error);
-    throw new Error(error?.message || 'Could not delete product');
-  }
-}, []);
-
-const toggleFeatured = useCallback(async (productId) => {
-  console.log('🔄 Toggling featured for product:', productId);
-  
-  const product = products.find(p => p.id === productId);
-  if (!product) {
-    console.error('❌ Product not found:', productId);
-    throw new Error('Product not found');
-  }
-  
-  const newFeaturedStatus = !product.isFeatured;
-  console.log('📝 New featured status:', newFeaturedStatus);
-  
-  try {
-    const updated = await updateProduct(productId, { featured: newFeaturedStatus });
-    console.log('✅ Update response:', updated);
-    
-    if (updated) {
-      await fetchProducts();
-      console.log('🔄 Products refreshed');
+  const deleteProduct = useCallback(async (productId) => {
+    try {
+      await fetchApi(`products/${productId}`, { method: 'DELETE' });
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      return true;
+    } catch (error) {
+      console.error('Delete error:', error);
+      throw new Error(error?.message || 'Could not delete product');
     }
-    
-    return updated;
-  } catch (error) {
-    console.error('❌ Toggle featured error:', error);
-    throw error;
-  }
-}, [products, updateProduct, fetchProducts]);
+  }, []);
+
+  const toggleFeatured = useCallback(async (productId) => {
+    console.log('🔄 Toggling featured for product:', productId);
+
+    const product = products.find(p => p.id === productId);
+    if (!product) {
+      console.error('❌ Product not found:', productId);
+      throw new Error('Product not found');
+    }
+
+    const newFeaturedStatus = !product.isFeatured;
+    console.log('📝 New featured status:', newFeaturedStatus);
+
+    try {
+      const updated = await updateProduct(productId, { featured: newFeaturedStatus });
+      console.log('✅ Update response:', updated);
+
+      if (updated) {
+        await fetchProducts();
+        console.log('🔄 Products refreshed');
+      }
+
+      return updated;
+    } catch (error) {
+      console.error('❌ Toggle featured error:', error);
+      throw error;
+    }
+  }, [products, updateProduct, fetchProducts]);
 
   const getProductById = useCallback((productId) => {
     return products.find((p) => String(p.id) === String(productId));
   }, [products]);
 
-  // Add Complete Setup Item to a product
+
   const addCompleteSetupItem = useCallback(async (productId, setupItem) => {
-    // Get current product
+
     const product = products.find(p => p.id === productId);
     if (!product) {
       throw new Error('Product not found');
     }
 
-    // Get current setup items
+
     const currentItems = product.completeSetupItems || [];
-    
-    // Check if already exists
+
+
     if (currentItems.some(item => item.id === setupItem.id)) {
       throw new Error('Item already in setup');
     }
 
-    // Add new item
+
     const updatedItems = [...currentItems, setupItem];
-    
-    // FIXED: Send to backend using the correct field name 'complete_setup_items'
+
+
     await updateProduct(productId, { complete_setup_items: updatedItems });
 
-    // Ensure state is refreshed
+
     await fetchProducts();
 
     return true;
   }, [products, updateProduct, fetchProducts]);
 
-  // Remove Complete Setup Item from a product
+
   const removeCompleteSetupItem = useCallback(async (productId, setupItemId) => {
     const product = products.find(p => p.id === productId);
     if (!product) {
@@ -208,10 +204,10 @@ const toggleFeatured = useCallback(async (productId) => {
     const currentItems = product.completeSetupItems || [];
     const updatedItems = currentItems.filter(item => item.id !== setupItemId);
 
-    // FIXED: Send to backend using the correct field name 'complete_setup_items'
+
     await updateProduct(productId, { complete_setup_items: updatedItems });
 
-    // Ensure state is refreshed
+
     await fetchProducts();
 
     return true;
@@ -228,7 +224,7 @@ const toggleFeatured = useCallback(async (productId) => {
     return products.filter((p) => (p.purpose || '').toLowerCase().includes(needle));
   }, [products, selectedPurpose]);
 
-  // Initial load (Admin and other routes need products without visiting Home)
+
   useEffect(() => {
     fetchProducts({});
   }, [fetchProducts]);
@@ -261,7 +257,7 @@ const toggleFeatured = useCallback(async (productId) => {
   );
 };
 
-// Custom hook to use ProductContext
+
 export const useProducts = () => {
   const context = React.useContext(ProductContext);
   if (!context) {

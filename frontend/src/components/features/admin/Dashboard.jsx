@@ -43,31 +43,31 @@ const Dashboard = () => {
   };
 
   const handleDelete = async (productId) => {
-  if (deletingId) return;
-  
-  const userConfirmed = await confirm({
-    title: 'Delete Product',
-    message: 'Are you sure you want to delete this product? This action cannot be undone.',
-    confirmText: 'Yes, Delete',
-    type: 'danger'
-  });
-  
-  if (!userConfirmed) return;
-  
-  setDeletingId(productId);
-  try {
-    await deleteProduct(productId);
-    // Products will be automatically updated via context
-  } catch (error) {
-    showToast({ type: 'error', message: error?.message || 'Could not delete product' });
-  } finally {
-    setDeletingId(null);
-  }
-};
+    if (deletingId) return;
+
+    const userConfirmed = await confirm({
+      title: 'Delete Product',
+      message: 'Are you sure you want to delete this product? This action cannot be undone.',
+      confirmText: 'Yes, Delete',
+      type: 'danger'
+    });
+
+    if (!userConfirmed) return;
+
+    setDeletingId(productId);
+    try {
+      await deleteProduct(productId);
+
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not delete product' });
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const handleToggleFeatured = async (productId) => {
     if (togglingId) return;
-    
+
     setTogglingId(productId);
     try {
       await toggleFeatured(productId);
@@ -95,7 +95,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Products Table */}
+      
       <div className="bg-gray-800/50 rounded-2xl border border-gray-700/50 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -107,7 +107,7 @@ const Dashboard = () => {
                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-300">Stock</th>
                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-300">Featured</th>
                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-300">Actions</th>
-               </tr>
+                </tr>
             </thead>
             <tbody>
               {products.map(product => (
@@ -161,11 +161,10 @@ const Dashboard = () => {
                     <button
                       onClick={() => handleToggleFeatured(product.id)}
                       disabled={togglingId === product.id}
-                      className={`p-2 rounded transition-colors ${
-                        product.isFeatured
+                      className={`p-2 rounded transition-colors ${product.isFeatured
                           ? 'bg-yellow-500/20 text-yellow-400'
                           : 'bg-gray-700 text-gray-400 hover:bg-yellow-500/20 hover:text-yellow-400'
-                      } ${togglingId === product.id ? 'opacity-50 cursor-wait' : ''}`}
+                        } ${togglingId === product.id ? 'opacity-50 cursor-wait' : ''}`}
                       title={product.isFeatured ? 'Remove from featured' : 'Mark as featured'}
                     >
                       {togglingId === product.id ? (

@@ -1,7 +1,7 @@
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_migrate import Migrate
-from flask_mail import Mail  # Add this import
+from flask_mail import Mail
 
 from config.db import DevelopmentConfig
 from extensions import db
@@ -12,23 +12,15 @@ from routes.orders import orders_bp
 from routes.wishlist import wishlist_bp
 from routes.user import user_bp
 from routes.admin import admin_bp
-# Initialize Mail globally
 mail = Mail()
 
 def create_app(config_class=DevelopmentConfig):
-    """
-    Application factory.
-    Creates and configures the Flask app.
-    """
+
     app = Flask(__name__)
     app.config.from_object(config_class)
 
-    # Mock Google OAuth config (TESTING ONLY)
-    # This is intentionally hardcoded to support local testing without real Google credentials.
     app.config["GOOGLE_CLIENT_ID"] = "mock_client_id_for_testing"
 
-    # ── Email Configuration ──────────────────────────────────────────
-    # Add these email settings
     app.config["MAIL_SERVER"] = app.config.get("MAIL_SERVER", "smtp.gmail.com")
     app.config["MAIL_PORT"] = app.config.get("MAIL_PORT", 587)
     app.config["MAIL_USE_TLS"] = app.config.get("MAIL_USE_TLS", True)
@@ -36,15 +28,11 @@ def create_app(config_class=DevelopmentConfig):
     app.config["MAIL_PASSWORD"] = app.config.get("MAIL_PASSWORD", "")
     app.config["MAIL_DEFAULT_SENDER"] = app.config.get("MAIL_DEFAULT_SENDER", "noreply@swatproducts.com")
     
-    # Initialize Mail
     mail.init_app(app)
 
-    # ── Extensions ──────────────────────────────────────────
     db.init_app(app)
-    Migrate(app, db)   # enables `flask db init / migrate / upgrade`
+    Migrate(app, db)
 
-    # ── CORS ────────────────────────────────────────────────
-    # Allow requests from the React dev server(s)
     CORS(
         app,
         resources={
@@ -60,7 +48,6 @@ def create_app(config_class=DevelopmentConfig):
         supports_credentials=True,
     )
 
-    # ── Register Blueprints ──────────────────────────────────
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)
     app.register_blueprint(cart_bp)
@@ -68,12 +55,10 @@ def create_app(config_class=DevelopmentConfig):
     app.register_blueprint(wishlist_bp) 
     app.register_blueprint(user_bp)      
     app.register_blueprint(admin_bp)
-    # ── Health-check route ───────────────────────────────────
     @app.route("/api/health", methods=["GET"])
     def health():
         return jsonify({"status": "ok", "message": "Swat Products API is running."}), 200
 
-    # ── Global error handlers ────────────────────────────────
     @app.errorhandler(404)
     def not_found(e):
         return jsonify({"error": "Endpoint not found."}), 404
@@ -89,13 +74,11 @@ def create_app(config_class=DevelopmentConfig):
     return app
 
 
-# ── Create tables on first run ───────────────────────────────
 app = create_app()
 
 if __name__ == "__main__":
     with app.app_context():
-        # Import all models before creating tables
-        import models  # noqa: F401
+        import models
         db.create_all()
         print("✅  Database tables created.")
 

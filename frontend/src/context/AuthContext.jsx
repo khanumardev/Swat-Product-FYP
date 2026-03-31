@@ -49,7 +49,7 @@ export function AuthProvider({ children }) {
     return data;
   }, [loadMe]);
 
-  // UPDATED: Support both email AND username for login
+
   const login = useCallback(async (identifier, password) => {
     const data = await fetchApi("auth/login", {
       method: "POST",

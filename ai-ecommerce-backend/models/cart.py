@@ -3,9 +3,6 @@ from extensions import db
 
 
 class Cart(db.Model):
-    """
-    One row per user + product (quantity can be updated).
-    """
 
     __tablename__ = "cart_items"
 
@@ -20,7 +17,6 @@ class Cart(db.Model):
     product = db.relationship("Product", backref=db.backref("cart_items", lazy="dynamic"))
 
     def to_dict(self):
-        """Cart line + nested product for API responses."""
         return {
             "id": self.id,
             "user_id": self.user_id,

@@ -44,19 +44,19 @@ const AddProduct = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    // Validation
+
     if (!formData.name || !formData.price || !formData.stock || !formData.image) {
       setMessage('Please fill in all required fields');
       return;
     }
 
-    // Convert tags array to comma-separated string for purpose field
+
     const purposeString = formData.tags.join(', ');
 
     try {
       addProduct({
         ...formData,
-        purpose: purposeString  // Add purpose field for Shop by Purpose
+        purpose: purposeString
       });
       setMessage('Product added successfully!');
       setTimeout(() => setMessage(''), 3000);
@@ -76,9 +76,9 @@ const AddProduct = () => {
   };
 
   const handleDiscard = async () => {
-    // Only confirm if some data is entered
+
     const isDirty = formData.name || formData.price || formData.image || formData.description;
-    
+
     if (!isDirty) {
       setFormData(initialFormState);
       return;
@@ -106,14 +106,14 @@ const AddProduct = () => {
 
       <div className="bg-gray-800/50 rounded-2xl border border-gray-700/50 p-8">
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Success/Error Message */}
+          { }
           {message && (
             <div className={`p-4 rounded-lg ${message.includes('successfully') ? 'bg-green-500/20 text-green-400 border border-green-500/50' : 'bg-red-500/20 text-red-400 border border-red-500/50'}`}>
               {message}
             </div>
           )}
 
-          {/* Product Name */}
+          { }
           <div>
             <label className="block text-sm font-semibold text-gray-300 mb-2">Product Name *</label>
             <input
@@ -126,7 +126,7 @@ const AddProduct = () => {
             />
           </div>
 
-          {/* Price and Stock Row */}
+          { }
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-gray-300 mb-2">Price (Rs.) *</label>
@@ -153,7 +153,7 @@ const AddProduct = () => {
             </div>
           </div>
 
-          {/* Category */}
+          { }
           <div>
             <label className="block text-sm font-semibold text-gray-300 mb-2">Category *</label>
             <select
@@ -168,7 +168,7 @@ const AddProduct = () => {
             </select>
           </div>
 
-          {/* Image URL */}
+          { }
           <div>
             <label className="block text-sm font-semibold text-gray-300 mb-2">Image URL *</label>
             <div className="flex gap-2">
@@ -191,7 +191,7 @@ const AddProduct = () => {
             </div>
           </div>
 
-          {/* Brand and Description */}
+          { }
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-gray-300 mb-2">Brand</label>
@@ -218,7 +218,7 @@ const AddProduct = () => {
             />
           </div>
 
-          {/* Tags - Shop by Purpose */}
+          { }
           <div>
             <label className="block text-sm font-semibold text-gray-300 mb-3">Shop by Purpose (Tags)</label>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -239,7 +239,7 @@ const AddProduct = () => {
             </p>
           </div>
 
-          {/* Submit Button */}
+          { }
           <div className="flex gap-4 pt-6 border-t border-gray-700">
             <button
               type="button"

@@ -2,10 +2,10 @@ import React from 'react';
 import ProductCard from './ProductCard';
 import { PRODUCT_GRID_CATEGORIES } from '../../../data';
 
-const ProductGrid = ({ 
-    products, 
-  activeCategory, 
-  onCategoryChange, 
+const ProductGrid = ({
+  products,
+  activeCategory,
+  onCategoryChange,
   onAddToWishlist,
   wishlistItems,
   onRemoveFromWishlist,
@@ -19,7 +19,7 @@ const ProductGrid = ({
       <div className="container mx-auto px-4">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <h2 className="text-3xl font-bold text-orange-400">Our Products</h2>
-          
+
           <div className="flex flex-wrap gap-2">
             {categories.map(category => (
               <button
@@ -32,7 +32,7 @@ const ProductGrid = ({
             ))}
           </div>
         </div>
-        
+
         {products.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-400 text-xl">No products found.</p>

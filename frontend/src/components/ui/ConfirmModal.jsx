@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { FaExclamationTriangle, FaInfoCircle, FaTrash, FaTimesCircle } from 'react-icons/fa';
 
-const ConfirmModal = ({ 
-    isOpen, 
-    title = "Confirm Action", 
-    message = "Are you sure you want to proceed?", 
-    confirmText = "Confirm", 
-    cancelText = "Cancel", 
-    onConfirm, 
-    onCancel, 
+const ConfirmModal = ({
+    isOpen,
+    title = "Confirm Action",
+    message = "Are you sure you want to proceed?",
+    confirmText = "Confirm",
+    cancelText = "Cancel",
+    onConfirm,
+    onCancel,
     type = "danger",
     isLoading = false
 }) => {
@@ -18,12 +18,12 @@ const ConfirmModal = ({
         if (isOpen) {
             setIsAnimating(true);
             document.body.style.overflow = 'hidden';
-            
+
             const handleKeyDown = (e) => {
                 if (e.key === 'Escape') onCancel();
                 if (e.key === 'Enter' && !isLoading) onConfirm();
             };
-            
+
             window.addEventListener('keydown', handleKeyDown);
             return () => window.removeEventListener('keydown', handleKeyDown);
         } else {
@@ -37,46 +37,46 @@ const ConfirmModal = ({
 
     const config = {
         danger: {
-          icon: <FaTrash className="text-red-400 text-3xl" />,
-          btn: 'bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 shadow-red-500/20',
-          border: 'border-red-500/20',
-          glow: 'from-red-500/5 to-rose-500/5'
+            icon: <FaTrash className="text-red-400 text-3xl" />,
+            btn: 'bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 shadow-red-500/20',
+            border: 'border-red-500/20',
+            glow: 'from-red-500/5 to-rose-500/5'
         },
         warning: {
-          icon: <FaExclamationTriangle className="text-amber-400 text-3xl" />,
-          btn: 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 shadow-amber-500/20',
-          border: 'border-amber-500/20',
-          glow: 'from-amber-500/5 to-orange-500/5'
+            icon: <FaExclamationTriangle className="text-amber-400 text-3xl" />,
+            btn: 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 shadow-amber-500/20',
+            border: 'border-amber-500/20',
+            glow: 'from-amber-500/5 to-orange-500/5'
         },
         info: {
-          icon: <FaInfoCircle className="text-blue-400 text-3xl" />,
-          btn: 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 shadow-blue-500/20',
-          border: 'border-blue-500/20',
-          glow: 'from-blue-500/5 to-indigo-500/5'
+            icon: <FaInfoCircle className="text-blue-400 text-3xl" />,
+            btn: 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 shadow-blue-500/20',
+            border: 'border-blue-500/20',
+            glow: 'from-blue-500/5 to-indigo-500/5'
         }
     };
 
     const { icon, btn, border, glow } = config[type] || config.info;
 
     return (
-        <div 
+        <div
             className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0'}`}
         >
-            {/* Backdrop */}
-            <div 
+
+            <div
                 className="absolute inset-0 bg-gray-950/80 backdrop-blur-sm"
                 onClick={!isLoading ? onCancel : undefined}
             />
 
-            {/* Modal */}
-            <div 
+
+            <div
                 className={`relative w-full max-w-md bg-gray-900 rounded-3xl border ${border} p-8 shadow-2xl transition-all duration-300 transform ${isOpen ? 'scale-100 translate-y-0' : 'scale-95 translate-y-4'}`}
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* Background Glow */}
+
                 <div className={`absolute -inset-0.5 bg-gradient-to-br ${glow} rounded-3xl blur-2xl opacity-50 pointer-events-none`}></div>
 
-                {/* Content */}
+
                 <div className="relative text-center">
                     <div className="flex justify-center mb-6">
                         <div className={`p-4 rounded-2xl bg-gray-800/50 border ${border} flex items-center justify-center animate-bounce-slow`}>
@@ -114,7 +114,7 @@ const ConfirmModal = ({
                     </div>
                 </div>
 
-                {/* Close Button */}
+
                 <button
                     onClick={onCancel}
                     disabled={isLoading}

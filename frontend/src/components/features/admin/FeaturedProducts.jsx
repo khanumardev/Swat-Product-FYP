@@ -19,16 +19,14 @@ const FeaturedProducts = () => {
         </div>
       </div>
 
-      {/* Featured Products Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {products.map(product => (
           <div
             key={product.id}
-            className={`rounded-2xl border-2 overflow-hidden transition-all cursor-pointer group ${
-              product.isFeatured
+            className={`rounded-2xl border-2 overflow-hidden transition-all cursor-pointer group ${product.isFeatured
                 ? 'bg-gradient-to-br from-yellow-500/20 to-orange-500/20 border-yellow-500'
                 : 'bg-gray-800/50 border-gray-700/50 hover:border-yellow-500/50'
-            }`}
+              }`}
             onClick={() => toggleFeatured(product.id)}
           >
             <div className="relative h-48 overflow-hidden">
@@ -51,11 +49,10 @@ const FeaturedProducts = () => {
                   <p className="text-gray-400 text-sm">{product.category}</p>
                 </div>
                 <button
-                  className={`p-3 rounded-lg transition-all ${
-                    product.isFeatured
+                  className={`p-3 rounded-lg transition-all ${product.isFeatured
                       ? 'bg-yellow-500 text-white scale-110'
                       : 'bg-gray-700 text-gray-400 hover:bg-yellow-500/20 hover:text-yellow-400'
-                  }`}
+                    }`}
                   title={product.isFeatured ? 'Remove from featured' : 'Add to featured'}
                 >
                   <FaStar />

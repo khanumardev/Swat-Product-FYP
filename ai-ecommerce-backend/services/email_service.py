@@ -8,18 +8,8 @@ logger = logging.getLogger(__name__)
 
 
 def send_order_status_email(order, user_email, user_name, old_status, new_status):
-    """
-    Send email notification when order status changes.
-    
-    Args:
-        order: Order object
-        user_email: Customer email address
-        user_name: Customer name
-        old_status: Previous status
-        new_status: New status
-    """
+
     try:
-        # Get email configuration from app config
         smtp_server = current_app.config.get('MAIL_SERVER')
         smtp_port = current_app.config.get('MAIL_PORT')
         smtp_username = current_app.config.get('MAIL_USERNAME')
@@ -30,10 +20,8 @@ def send_order_status_email(order, user_email, user_name, old_status, new_status
             logger.error("Email configuration incomplete")
             return False
         
-        # Create email
         subject = f"Order #{order.order_number} Status Update - {new_status.capitalize()}"
         
-        # Email body
         status_messages = {
             'pending': 'Your order has been received and is pending review.',
             'processing': 'Your order is now being processed and prepared for shipping.',
@@ -43,7 +31,6 @@ def send_order_status_email(order, user_email, user_name, old_status, new_status
         
         message = status_messages.get(new_status, f'Your order status has been updated to {new_status}.')
         
-        # Build items list HTML
         items_html = ""
         if hasattr(order, 'items') and order.items:
             items_html = "<h3 style='margin-top: 20px; margin-bottom: 10px;'>Order Items:</h3><ul style='list-style: none; padding: 0;'>"
@@ -54,7 +41,6 @@ def send_order_status_email(order, user_email, user_name, old_status, new_status
                 </li>"""
             items_html += "</ul>"
         
-        # Status color mapping
         status_colors = {
             'pending': '#d97706',
             'processing': '#2563eb',
@@ -113,14 +99,12 @@ def send_order_status_email(order, user_email, user_name, old_status, new_status
         </html>
         """
         
-        # Create message
         msg = MIMEMultipart()
         msg['From'] = sender_email
         msg['To'] = user_email
         msg['Subject'] = subject
         msg.attach(MIMEText(html_body, 'html'))
         
-        # Send email
         with smtplib.SMTP(smtp_server, smtp_port) as server:
             server.starttls()
             server.login(smtp_username, smtp_password)

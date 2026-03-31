@@ -71,7 +71,7 @@ const OrderHistory = ({
         wishlistCount={0}
         onLogout={onLogout}
         onProfileOpen={onNavigateToProfile}
-        onHistoryOpen={() => {}}
+        onHistoryOpen={() => { }}
         onWishlistOpen={onNavigateToWishlist}
         onCartOpen={onNavigateToCart}
         onAboutOpen={onNavigateToAbout}

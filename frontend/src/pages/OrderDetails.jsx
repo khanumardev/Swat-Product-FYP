@@ -128,7 +128,7 @@ const OrderDetails = ({
           </button>
 
           <div className="max-w-4xl mx-auto">
-            {/* Order Header */}
+
             <div className="bg-gray-800/50 rounded-2xl p-6 border border-gray-700/50 mb-6">
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
                 <div>
@@ -150,7 +150,7 @@ const OrderDetails = ({
               </div>
             </div>
 
-            {/* Order Items */}
+
             <div className="bg-gray-800/50 rounded-2xl p-6 border border-gray-700/50 mb-6">
               <h3 className="text-xl font-bold text-white mb-4">Order Items</h3>
               <div className="space-y-4">
@@ -180,7 +180,7 @@ const OrderDetails = ({
               </div>
             </div>
 
-            {/* Delivery Info */}
+
             <div className="bg-gray-800/50 rounded-2xl p-6 border border-gray-700/50 mb-6">
               <h3 className="text-xl font-bold text-white mb-4">Delivery Information</h3>
               <div className="space-y-2">
@@ -191,7 +191,7 @@ const OrderDetails = ({
               </div>
             </div>
 
-            {/* Order Summary */}
+
             <div className="bg-gray-800/50 rounded-2xl p-6 border border-gray-700/50">
               <h3 className="text-xl font-bold text-white mb-4">Order Summary</h3>
               <div className="space-y-3">

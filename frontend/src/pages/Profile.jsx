@@ -4,7 +4,7 @@ import Header from '../components/layout/Header';
 import RevealSection from '../components/ui/RevealSection';
 import { Storage } from '../utils/storage';
 
-const Profile = ({ 
+const Profile = ({
   onNavigateToHome,
   onNavigateToHistory,
   onNavigateToWishlist,
@@ -27,7 +27,6 @@ const Profile = ({
       setProfile(prev => ({ ...prev, avatar: previewImage }));
     }
     setIsEditing(false);
-    // Save to localStorage or API
     localStorage.setItem('userProfile', JSON.stringify({
       ...profile,
       avatar: previewImage || profile.avatar
@@ -54,20 +53,19 @@ const Profile = ({
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
-      <Header 
+      <Header
         cartCount={Storage.getCart().reduce((sum, item) => sum + (item.quantity || 1), 0)}
         wishlistCount={Storage.getWishlist().length}
         onLogout={onLogout}
-        onProfileOpen={() => {}}
+        onProfileOpen={() => { }}
         onHistoryOpen={onNavigateToHistory}
         onWishlistOpen={onNavigateToWishlist}
         onCartOpen={onNavigateToCart}
         onAboutOpen={onNavigateToAbout}
       />
-      
+
       <div className="container mx-auto px-4 py-8">
         <RevealSection>
-          {/* Back Button */}
           <button
             onClick={onNavigateToHome}
             className="mb-8 flex items-center gap-2 text-orange-400 hover:text-orange-300 transition group"
@@ -76,10 +74,9 @@ const Profile = ({
             Back to Home
           </button>
 
-          {/* Profile Card */}
           <div className="max-w-4xl mx-auto">
             <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl shadow-2xl overflow-hidden border border-gray-700/50">
-              {/* Header */}
+
               <div className="bg-gradient-to-r from-orange-500/20 to-pink-500/20 p-6 border-b border-gray-700/50">
                 <h1 className="text-3xl font-bold bg-gradient-to-r from-orange-400 to-pink-400 bg-clip-text text-transparent">
                   Manage Profile
@@ -89,24 +86,24 @@ const Profile = ({
 
               <div className="p-6 md:p-8">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                  {/* Avatar Section */}
+
                   <div className="lg:col-span-1">
                     <div className="sticky top-8">
                       <div className="relative group">
                         <div className="w-48 h-48 mx-auto rounded-full overflow-hidden border-4 border-gray-700 shadow-2xl">
-                          <img 
-                            src={previewImage || profile.avatar} 
+                          <img
+                            src={previewImage || profile.avatar}
                             alt="Profile"
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                           />
                         </div>
-                        
+
                         {isEditing && (
                           <label className="absolute bottom-4 right-4 cursor-pointer bg-gradient-to-r from-orange-500 to-pink-500 text-white p-3 rounded-full shadow-xl hover:scale-110 transition-transform">
                             <FaCamera />
-                            <input 
-                              type="file" 
-                              className="hidden" 
+                            <input
+                              type="file"
+                              className="hidden"
                               accept="image/*"
                               onChange={handleImageChange}
                             />
@@ -121,10 +118,10 @@ const Profile = ({
                     </div>
                   </div>
 
-                  {/* Form Section */}
+
                   <div className="lg:col-span-2">
                     <div className="space-y-6">
-                      {/* Name Field */}
+
                       <div className="bg-gray-900/50 rounded-xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all group">
                         <div className="flex items-center gap-3 mb-4">
                           <div className="p-3 bg-gradient-to-r from-orange-500/20 to-pink-500/20 rounded-lg">
@@ -146,7 +143,7 @@ const Profile = ({
                         </div>
                       </div>
 
-                      {/* Email Field */}
+
                       <div className="bg-gray-900/50 rounded-xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all group">
                         <div className="flex items-center gap-3 mb-4">
                           <div className="p-3 bg-gradient-to-r from-orange-500/20 to-pink-500/20 rounded-lg">
@@ -168,7 +165,7 @@ const Profile = ({
                         </div>
                       </div>
 
-                      {/* Phone Field */}
+
                       <div className="bg-gray-900/50 rounded-xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all group">
                         <div className="flex items-center gap-3 mb-4">
                           <div className="p-3 bg-gradient-to-r from-orange-500/20 to-pink-500/20 rounded-lg">
@@ -190,7 +187,7 @@ const Profile = ({
                         </div>
                       </div>
 
-                      {/* Address Field */}
+
                       <div className="bg-gray-900/50 rounded-xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all group">
                         <div className="flex items-center gap-3 mb-4">
                           <div className="p-3 bg-gradient-to-r from-orange-500/20 to-pink-500/20 rounded-lg">
@@ -212,7 +209,7 @@ const Profile = ({
                         </div>
                       </div>
 
-                      {/* Action Buttons */}
+
                       <div className="flex gap-4 pt-6">
                         {isEditing ? (
                           <>

@@ -5,14 +5,11 @@ import string
 
 
 def generate_order_number():
-    """Generate a unique order number like ORD-20260328-ABC123"""
     date_part = datetime.utcnow().strftime("%Y%m%d")
     random_part = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
     return f"ORD-{date_part}-{random_part}"
 
-
 class Order(db.Model):
-    """Order model for storing completed purchases"""
 
     __tablename__ = "orders"
 
@@ -20,12 +17,11 @@ class Order(db.Model):
     order_number = db.Column(db.String(50), unique=True, nullable=False, default=generate_order_number)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     
-    # Order details
-    total_amount = db.Column(db.Float, nullable=False)
-    status = db.Column(db.String(20), default="pending")  # pending, processing, completed, cancelled
-    payment_method = db.Column(db.String(20), nullable=False)  # cash, easypaisa, jazzcash
     
-    # Customer information (snapshot at time of order)
+    total_amount = db.Column(db.Float, nullable=False)
+    status = db.Column(db.String(20), default="pending")  
+    payment_method = db.Column(db.String(20), nullable=False)  
+    
     customer_name = db.Column(db.String(100), nullable=False)
     customer_email = db.Column(db.String(150), nullable=False)
     customer_phone = db.Column(db.String(20), nullable=False)
@@ -34,12 +30,11 @@ class Order(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
-    # Relationships
+    
     user = db.relationship("User", backref=db.backref("orders", lazy="dynamic"))
     items = db.relationship("OrderItem", backref="order", cascade="all, delete-orphan", lazy="dynamic")
     
     def to_dict(self):
-        """Return a serializable representation of the order"""
         return {
             "id": self.id,
             "order_number": self.order_number,
@@ -66,13 +61,13 @@ class OrderItem(db.Model):
     order_id = db.Column(db.Integer, db.ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True)
     product_id = db.Column(db.Integer, db.ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
     quantity = db.Column(db.Integer, nullable=False)
-    price_at_time = db.Column(db.Float, nullable=False)  # Snapshot of product price
-    product_name = db.Column(db.String(200), nullable=False)  # Snapshot of product name
-    product_image = db.Column(db.String(500), nullable=True)  # Snapshot of product image
+    price_at_time = db.Column(db.Float, nullable=False)  
+    product_name = db.Column(db.String(200), nullable=False)  
+    product_image = db.Column(db.String(500), nullable=True)  
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
-    # Relationships
+    
     product = db.relationship("Product", backref=db.backref("order_items", lazy="dynamic"))
     
     def to_dict(self):

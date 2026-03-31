@@ -58,13 +58,13 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
   return (
     <AdminRoute onUnauthorized={onNavigateToHome}>
       <div className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900 text-white overflow-hidden">
-        {/* Animated Background Elements */}
+    
         <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
           <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-gradient-to-r from-orange-500/5 to-pink-500/5 rounded-full blur-3xl animate-pulse"></div>
           <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-gradient-to-r from-purple-500/5 to-blue-500/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
         </div>
 
-        {/* Header */}
+
         <Header
           cartCount={0}
           wishlistCount={0}
@@ -76,9 +76,9 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
           isAdmin={true}
         />
 
-        {/* Main Content */}
+      
         <div className="flex flex-col lg:flex-row relative z-10">
-          {/* Mobile Sidebar Toggle */}
+        
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="lg:hidden fixed top-24 right-6 z-50 p-3 bg-gradient-to-r from-orange-500 to-pink-500 rounded-full text-white hover:scale-110 transition-transform"
@@ -86,7 +86,7 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
             {sidebarOpen ? <FaTimes /> : <FaBars />}
           </button>
 
-          {/* Sidebar */}
+        
           <div
             className={`fixed lg:relative inset-y-0 left-0 w-64 bg-gray-800/95 border-r border-gray-700/50 transform transition-transform duration-300 lg:transform-none z-40 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
               }`}
@@ -111,8 +111,8 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
                         setSidebarOpen(false);
                       }}
                       className={`w-full text-left px-4 py-3 rounded-lg transition-all flex items-center gap-3 font-medium ${activeView === item.id
-                          ? 'bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg'
-                          : 'text-gray-300 hover:bg-gray-700/50 hover:text-white'
+                      ? 'bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg'
+                      : 'text-gray-300 hover:bg-gray-700/50 hover:text-white'
                         }`}
                     >
                       <Icon className="text-lg" />
@@ -137,7 +137,7 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
             </div>
           </div>
 
-          {/* Main Content Area */}
+        
           <div className="flex-1 p-6 lg:p-8">
             <RevealSection className="max-w-7xl mx-auto">
               {isLoading && (
@@ -158,7 +158,7 @@ const Admin = ({ onNavigateToHome, onLogout, onNavigateToProductDetails }) => {
           </div>
         </div>
 
-        {/* Footer */}
+      
         <Footer />
       </div>
     </AdminRoute>
