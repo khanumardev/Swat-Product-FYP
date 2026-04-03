@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { FaArrowLeft, FaCamera, FaSave, FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt } from 'react-icons/fa';
 import Header from '../components/layout/Header';
 import RevealSection from '../components/ui/RevealSection';
-import { Storage } from '../utils/storage';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { fetchApi } from '../utils/api';
 
 const Profile = ({
   onNavigateToHome,
@@ -12,25 +14,60 @@ const Profile = ({
   onNavigateToAbout,
   onLogout
 }) => {
+  const { user, refreshMe } = useAuth();
+  const { showToast } = useToast();
   const [profile, setProfile] = useState({
-    name: 'Umar Khan',
-    email: 'khanumarkhan@gmail.com',
-    phone: '+123 456 7890',
-    address: '123 Market Street, City, Country',
-    avatar: 'https://via.placeholder.com/150?text=Avatar'
+    username: '',
+    email: '',
+    phone: '',
+    address: '',
+    avatar: ''
   });
   const [isEditing, setIsEditing] = useState(false);
   const [previewImage, setPreviewImage] = useState('');
+  const [loading, setLoading] = useState(true);
 
-  const handleSave = () => {
-    if (previewImage) {
-      setProfile(prev => ({ ...prev, avatar: previewImage }));
+  useEffect(() => {
+    fetchProfile();
+  }, []);
+
+  const fetchProfile = async () => {
+    try {
+      const data = await fetchApi('user/profile', { method: 'GET' });
+      if (data.user) {
+        setProfile({
+          username: data.user.username || '',
+          email: data.user.email || '',
+          phone: data.user.phone || '',
+          address: data.user.address || '',
+          avatar: data.user.avatar || ''
+        });
+      }
+    } catch (error) {
+      showToast({ type: 'error', message: 'Failed to load profile' });
+    } finally {
+      setLoading(false);
     }
-    setIsEditing(false);
-    localStorage.setItem('userProfile', JSON.stringify({
-      ...profile,
-      avatar: previewImage || profile.avatar
-    }));
+  };
+
+  const handleSave = async () => {
+    try {
+      await fetchApi('user/profile', {
+        method: 'PUT',
+        body: {
+          username: profile.username,
+          email: profile.email,
+          phone: profile.phone,
+          address: profile.address,
+          avatar: previewImage || profile.avatar
+        }
+      });
+      await refreshMe();
+      setIsEditing(false);
+      showToast({ type: 'success', message: 'Profile updated successfully!' });
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Failed to update profile' });
+    }
   };
 
   const handleImageChange = (e) => {
@@ -44,20 +81,24 @@ const Profile = ({
     }
   };
 
-  useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem('userProfile') || '{}');
-    if (saved.name) {
-      setProfile(saved);
-    }
-  }, []);
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500"></div>
+      </div>
+    );
+  }
+
+  // Default avatar placeholder
+  const avatarUrl = previewImage || profile.avatar || 'https://via.placeholder.com/150?text=User';
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
       <Header
-        cartCount={Storage.getCart().reduce((sum, item) => sum + (item.quantity || 1), 0)}
-        wishlistCount={Storage.getWishlist().length}
+        cartCount={0}
+        wishlistCount={0}
         onLogout={onLogout}
-        onProfileOpen={() => { }}
+        onProfileOpen={() => {}}
         onHistoryOpen={onNavigateToHistory}
         onWishlistOpen={onNavigateToWishlist}
         onCartOpen={onNavigateToCart}
@@ -87,12 +128,13 @@ const Profile = ({
               <div className="p-6 md:p-8">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
+                  {/* Avatar Section */}
                   <div className="lg:col-span-1">
                     <div className="sticky top-8">
                       <div className="relative group">
                         <div className="w-48 h-48 mx-auto rounded-full overflow-hidden border-4 border-gray-700 shadow-2xl">
                           <img
-                            src={previewImage || profile.avatar}
+                            src={avatarUrl}
                             alt="Profile"
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                           />
@@ -112,44 +154,45 @@ const Profile = ({
                       </div>
 
                       <div className="text-center mt-6">
-                        <h2 className="text-2xl font-bold text-white">{profile.name}</h2>
+                        <h2 className="text-2xl font-bold text-white">{profile.username}</h2>
                         <p className="text-gray-400">{profile.email}</p>
                       </div>
                     </div>
                   </div>
 
-
+                  {/* Profile Details Form */}
                   <div className="lg:col-span-2">
                     <div className="space-y-6">
 
+                      {/* Username */}
                       <div className="bg-gray-900/50 rounded-xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all group">
                         <div className="flex items-center gap-3 mb-4">
                           <div className="p-3 bg-gradient-to-r from-orange-500/20 to-pink-500/20 rounded-lg">
                             <FaUser className="text-orange-400" />
                           </div>
-                          <div>
+                          <div className="flex-1">
                             <label className="text-sm text-gray-400">Full Name</label>
                             {isEditing ? (
                               <input
                                 type="text"
-                                value={profile.name}
-                                onChange={(e) => setProfile(prev => ({ ...prev, name: e.target.value }))}
+                                value={profile.username}
+                                onChange={(e) => setProfile(prev => ({ ...prev, username: e.target.value }))}
                                 className="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                               />
                             ) : (
-                              <p className="text-white text-lg">{profile.name}</p>
+                              <p className="text-white text-lg">{profile.username}</p>
                             )}
                           </div>
                         </div>
                       </div>
 
-
+                      {/* Email */}
                       <div className="bg-gray-900/50 rounded-xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all group">
                         <div className="flex items-center gap-3 mb-4">
                           <div className="p-3 bg-gradient-to-r from-orange-500/20 to-pink-500/20 rounded-lg">
                             <FaEnvelope className="text-orange-400" />
                           </div>
-                          <div>
+                          <div className="flex-1">
                             <label className="text-sm text-gray-400">Email Address</label>
                             {isEditing ? (
                               <input
@@ -165,29 +208,30 @@ const Profile = ({
                         </div>
                       </div>
 
-
+                      {/* Phone Number */}
                       <div className="bg-gray-900/50 rounded-xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all group">
                         <div className="flex items-center gap-3 mb-4">
                           <div className="p-3 bg-gradient-to-r from-orange-500/20 to-pink-500/20 rounded-lg">
                             <FaPhone className="text-orange-400" />
                           </div>
-                          <div>
+                          <div className="flex-1">
                             <label className="text-sm text-gray-400">Phone Number</label>
                             {isEditing ? (
                               <input
                                 type="tel"
                                 value={profile.phone}
                                 onChange={(e) => setProfile(prev => ({ ...prev, phone: e.target.value }))}
+                                placeholder="Add your phone number"
                                 className="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                               />
                             ) : (
-                              <p className="text-white text-lg">{profile.phone}</p>
+                              <p className="text-white text-lg">{profile.phone || <span className="text-gray-500">Not added yet</span>}</p>
                             )}
                           </div>
                         </div>
                       </div>
 
-
+                      {/* Address */}
                       <div className="bg-gray-900/50 rounded-xl p-6 border border-gray-700/50 hover:border-orange-500/50 transition-all group">
                         <div className="flex items-center gap-3 mb-4">
                           <div className="p-3 bg-gradient-to-r from-orange-500/20 to-pink-500/20 rounded-lg">
@@ -199,18 +243,19 @@ const Profile = ({
                               <textarea
                                 value={profile.address}
                                 onChange={(e) => setProfile(prev => ({ ...prev, address: e.target.value }))}
+                                placeholder="Add your address"
                                 rows="3"
                                 className="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
                               />
                             ) : (
-                              <p className="text-white text-lg">{profile.address}</p>
+                              <p className="text-white text-lg">{profile.address || <span className="text-gray-500">Not added yet</span>}</p>
                             )}
                           </div>
                         </div>
                       </div>
 
-
-                      <div className="flex gap-4 pt-6">
+                      {/* Action Buttons */}
+                      <div className="flex gap-4 pt-6 border-t border-gray-700 mt-4">
                         {isEditing ? (
                           <>
                             <button
@@ -229,8 +274,11 @@ const Profile = ({
                           </>
                         ) : (
                           <button
-                            onClick={() => setIsEditing(true)}
-                            className="flex-1 bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white py-4 rounded-xl font-semibold transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-2xl"
+                            onClick={() => {
+                              console.log('Edit Profile button clicked');
+                              setIsEditing(true);
+                            }}
+                            className="w-full bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white py-4 rounded-xl font-semibold transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-2xl"
                           >
                             Edit Profile
                           </button>

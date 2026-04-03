@@ -15,24 +15,30 @@ const Wishlist = ({
   onNavigateToAbout,
   onLogout
 }) => {
-  const { addToCart, totalItemCount } = useCart();
+  const { addToCart, totalItemCount, items: cartItems } = useCart();
   const { showToast } = useToast();
   const { confirm } = useConfirm();
   const [wishlist, setWishlist] = useState([]);
 
+  const loadWishlist = () => {
+    const storedWishlist = Storage.getWishlist();
+    setWishlist(storedWishlist);
+  };
 
   useEffect(() => {
-    const loadWishlist = () => {
-      const storedWishlist = Storage.getWishlist();
-      setWishlist(storedWishlist);
-    };
-
     loadWishlist();
 
+    const handleWishlistUpdate = () => {
+      loadWishlist();
+    };
 
-    window.addEventListener('storage', loadWishlist);
+    window.addEventListener('storage', handleWishlistUpdate);
+    window.addEventListener('wishlistUpdated', handleWishlistUpdate);
 
-    return () => window.removeEventListener('storage', loadWishlist);
+    return () => {
+      window.removeEventListener('storage', handleWishlistUpdate);
+      window.removeEventListener('wishlistUpdated', handleWishlistUpdate);
+    };
   }, []);
 
   const removeFromWishlist = async (item) => {
@@ -48,10 +54,18 @@ const Wishlist = ({
     const updatedWishlist = wishlist.filter(wi => wi.id !== item.id);
     setWishlist(updatedWishlist);
     Storage.setWishlist(updatedWishlist);
+    window.dispatchEvent(new Event('wishlistUpdated'));
     showToast({ type: 'success', message: 'Item removed from wishlist' });
   };
 
   const moveToCart = async (item) => {
+    const isInCart = cartItems.some(cartItem => cartItem.product_id === item.id);
+
+    if (isInCart) {
+      showToast({ type: 'warning', message: `${item.name} is already in your cart!` });
+      return;
+    }
+
     try {
       await addToCart(item.id, 1);
       const updatedWishlist = wishlist.filter(wishlistItem => wishlistItem.id !== item.id);
@@ -63,26 +77,6 @@ const Wishlist = ({
       showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
     }
   };
-
-
-  useEffect(() => {
-    const loadWishlist = () => {
-      const storedWishlist = Storage.getWishlist();
-      setWishlist(storedWishlist);
-    };
-
-    loadWishlist();
-
-
-    window.addEventListener('storage', loadWishlist);
-
-    window.addEventListener('wishlistUpdated', loadWishlist);
-
-    return () => {
-      window.removeEventListener('storage', loadWishlist);
-      window.removeEventListener('wishlistUpdated', loadWishlist);
-    };
-  }, []);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
@@ -97,11 +91,8 @@ const Wishlist = ({
         onAboutOpen={onNavigateToAbout}
       />
 
-      { }
-
       <div className="container mx-auto px-4 py-8">
         <RevealSection>
-          { }
           <button
             onClick={onNavigateToHome}
             className="mb-8 flex items-center gap-2 text-orange-400 hover:text-orange-300 transition group"
@@ -110,7 +101,6 @@ const Wishlist = ({
             Back to Home
           </button>
 
-          { }
           <div className="max-w-6xl mx-auto mb-8">
             <div className="flex items-center gap-3 mb-4">
               <div className="p-3 bg-gradient-to-r from-red-500/20 to-pink-500/20 rounded-xl">
@@ -126,7 +116,6 @@ const Wishlist = ({
           </div>
         </RevealSection>
 
-        { }
         <div className="max-w-6xl mx-auto">
           {wishlist.length === 0 ? (
             <RevealSection>
@@ -144,12 +133,9 @@ const Wishlist = ({
             </RevealSection>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {wishlist.map((item, index) => (
+              {wishlist.map((item) => (
                 <RevealSection key={item.id}>
-                  <div
-                    className="bg-gray-800/50 backdrop-blur-sm rounded-2xl overflow-hidden border border-gray-700/50 hover:border-red-500/50 transition-all duration-300 hover:scale-[1.02] group"
-                  >
-                    { }
+                  <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl overflow-hidden border border-gray-700/50 hover:border-red-500/50 transition-all duration-300 hover:scale-[1.02] group">
                     <div className="relative h-48 overflow-hidden">
                       <img
                         src={item.image}
@@ -162,7 +148,7 @@ const Wishlist = ({
                       >
                         <FaTimes />
                       </button>
-                    </div>                  { }
+                    </div>
                     <div className="p-5">
                       <div className="flex justify-between items-start mb-3">
                         <div>
@@ -174,15 +160,24 @@ const Wishlist = ({
                         </span>
                       </div>
 
-                      { }
                       <div className="flex gap-3 mt-4">
-                        <button
-                          onClick={() => moveToCart(item)}
-                          className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105"
-                        >
-                          <FaShoppingCart />
-                          Add to Cart
-                        </button>
+                        {item.stock === 0 ? (
+                          <button
+                            disabled
+                            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium bg-gray-600 text-gray-400 cursor-not-allowed"
+                          >
+                            <FaShoppingCart />
+                            Out of Stock
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => moveToCart(item)}
+                            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105"
+                          >
+                            <FaShoppingCart />
+                            Add to Cart
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

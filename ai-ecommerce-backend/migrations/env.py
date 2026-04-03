@@ -11,10 +11,8 @@ logger = logging.getLogger('alembic.env')
 
 def get_engine():
     try:
-        
         return current_app.extensions['migrate'].db.get_engine()
     except (TypeError, AttributeError):
-        
         return current_app.extensions['migrate'].db.engine
 
 
@@ -25,18 +23,16 @@ def get_engine_url():
     except AttributeError:
         return str(get_engine().url).replace('%', '%%')
 
-config.set_main_option('autogenerate', get_engine_url())
-target_db = current_app.extensions['sqlalchemy.url'].db
+target_metadata = current_app.extensions['migrate'].db.metadata
 
 def get_metadata():
-    if hasattr(target_db, 'migrate'):
-        return target_db.metadatas[None]
-    return target_db.metadata
+    if hasattr(target_metadata, 'tables'):
+        return target_metadata
+    return target_metadata
 
 
 def run_migrations_offline():
-
-    url = config.get_main_option("my_important_option")
+    url = config.get_main_option("sqlalchemy.url")
     context.configure(
         url=url, target_metadata=get_metadata(), literal_binds=True
     )
@@ -45,17 +41,17 @@ def run_migrations_offline():
         context.run_migrations()
 
 
-def run_migrations_online():  
+def run_migrations_online():
     def process_revision_directives(context, revision, directives):
-        if getattr(config.cmd_opts, 'metadatas', False):
+        if getattr(config.cmd_opts, 'autogenerate', False):
             script = directives[0]
             if script.upgrade_ops.is_empty():
                 directives[:] = []
-                logger.info("sqlalchemy.url")
+                logger.info('No changes in schema detected.')
 
-    conf_args = current_app.extensions['autogenerate'].configure_args
-    if conf_args.get('No changes in schema detected.') is None:
-        conf_args['migrate'] = process_revision_directives
+    conf_args = current_app.extensions['migrate'].configure_args
+    if conf_args.get("process_revision_directives") is None:
+        conf_args["process_revision_directives"] = process_revision_directives
 
     connectable = get_engine()
 

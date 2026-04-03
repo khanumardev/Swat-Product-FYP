@@ -13,7 +13,7 @@ user_bp = Blueprint("user", __name__, url_prefix="/api/user")
 @user_bp.route("/profile", methods=["GET"])
 @login_required
 def get_profile(current_user_id):
-
+    """Get the authenticated user's profile."""
     user = User.query.get(current_user_id)
     if not user:
         return jsonify({"error": "User not found."}), 404
@@ -24,7 +24,7 @@ def get_profile(current_user_id):
 @user_bp.route("/profile", methods=["PUT"])
 @login_required
 def update_profile(current_user_id):
-
+    """Update the authenticated user's profile."""
     user = User.query.get(current_user_id)
     if not user:
         return jsonify({"error": "User not found."}), 404
@@ -51,6 +51,15 @@ def update_profile(current_user_id):
 
         user.email = email
 
+    if "phone" in data:
+        user.phone = data.get("phone", "").strip()
+
+    if "address" in data:
+        user.address = data.get("address", "").strip()
+
+    if "avatar" in data:
+        user.avatar = data.get("avatar", "").strip()
+
     try:
         db.session.commit()
     except SQLAlchemyError:
@@ -63,7 +72,7 @@ def update_profile(current_user_id):
 @user_bp.route("/change-password", methods=["PUT"])
 @login_required
 def change_password(current_user_id):
-
+    """Change the authenticated user's password."""
     user = User.query.get(current_user_id)
     if not user:
         return jsonify({"error": "User not found."}), 404
