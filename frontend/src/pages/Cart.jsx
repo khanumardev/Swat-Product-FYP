@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FaArrowLeft, FaTrash, FaPlus, FaMinus, FaCreditCard, FaEraser, FaWallet } from 'react-icons/fa';
 import { useToast } from '../context/ToastContext';
 import Header from '../components/layout/Header';
 import RevealSection from '../components/ui/RevealSection';
 import { Storage } from '../utils/storage';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import MockPaymentModal from '../components/ui/MockPaymentModal';
 
@@ -27,6 +28,7 @@ const Cart = ({
     totalPrice,
     totalItemCount,
   } = useCart();
+  const { user } = useAuth();
   const { showToast } = useToast();
   const { confirm } = useConfirm();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -42,6 +44,18 @@ const Cart = ({
     paymentMethod: 'cash'
   });
 
+  useEffect(() => {
+    if (checkoutStep === 'checkout' && user) {
+      setCheckoutData(prev => ({
+        ...prev,
+        name: user.username || '',
+        email: user.email || '',
+        phone: user.phone || '',
+        address: user.address || ''
+      }));
+    }
+  }, [checkoutStep, user]);
+
   const subtotal = totalPrice;
   const shipping = subtotal > 5000 ? 0 : 200;
   const total = subtotal + shipping;
@@ -50,8 +64,8 @@ const Cart = ({
 
   const changeQty = async (line, delta) => {
     const next = line.quantity + delta;
+    
     if (next < 1) {
-
       const userConfirmed = await confirm({
         title: 'Remove Item',
         message: 'Are you sure you want to remove this item from your cart?',
@@ -71,6 +85,15 @@ const Cart = ({
       }
       return;
     }
+    
+    // ========== CHECK STOCK LIMIT ==========
+    const product = productOf(line);
+    if (product && next > product.stock) {
+      showToast({ type: 'warning', message: `Only ${product.stock} items available in stock!` });
+      return;
+    }
+    // ========== END OF STOCK CHECK ==========
+    
     setPendingLineId(line.id);
     try {
       await updateQuantity(line.id, next);
@@ -135,7 +158,6 @@ const Cart = ({
     setCheckoutStep('checkout');
   };
 
-
   const submitOrder = async (paymentMethod) => {
     setClearing(true);
 
@@ -165,7 +187,6 @@ const Cart = ({
       const data = await response.json();
 
       if (response.ok) {
-
         await fetchCart();
         showToast({ type: 'success', message: 'Order placed successfully!' });
         setCheckoutStep('success');
@@ -179,7 +200,6 @@ const Cart = ({
       setClearing(false);
     }
   };
-
 
   const handlePayment = async (e) => {
     e.preventDefault();
@@ -198,7 +218,6 @@ const Cart = ({
 
     let paymentMethod = checkoutData.paymentMethod;
 
-
     if (paymentMethod === 'easypaisa' || paymentMethod === 'jazzcash') {
       setPendingOrderData({
         payment_method: paymentMethod,
@@ -211,10 +230,8 @@ const Cart = ({
       return;
     }
 
-
     await submitOrder(paymentMethod);
   };
-
 
   const handleMockPaymentSuccess = async () => {
     if (pendingOrderData) {
@@ -469,7 +486,6 @@ const Cart = ({
           </RevealSection>
         </div>
 
-        { }
         <MockPaymentModal
           isOpen={showPaymentModal}
           onClose={() => {

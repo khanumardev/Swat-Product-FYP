@@ -12,7 +12,7 @@ const ProductCard = ({
   onRemoveFromWishlist,
   isAdmin = false
 }) => {
-  const { addToCart, addingProductId, lastAddedProductId, lineForProductId } = useCart();
+  const { addToCart, addingProductId, lastAddedProductId, lineForProductId, items: cartItems } = useCart();
   const { showToast } = useToast();
   const [isWishlisted, setIsWishlisted] = useState(false);
 
@@ -47,6 +47,14 @@ const ProductCard = ({
 
   const handleWishlistClick = (e) => {
     e.stopPropagation();
+
+    const isInCart = cartItems.some(cartItem => cartItem.product_id === product.id);
+
+    if (isInCart) {
+      showToast({ type: 'warning', message: 'Product is already in your cart!' });
+      return;
+    }
+
     if (isWishlisted && onRemoveFromWishlist) {
       onRemoveFromWishlist(product.id);
     } else if (onAddToWishlist) {
@@ -76,11 +84,8 @@ const ProductCard = ({
       className="bg-gray-800/50 backdrop-blur-sm rounded-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 relative group border border-gray-700/30 cursor-pointer"
       onClick={() => onProductSelectForSetup && onProductSelectForSetup(product)}
     >
-
       <div className="absolute -inset-0.5 bg-gradient-to-r from-orange-500/30 to-pink-500/30 rounded-xl blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
-
       <div className="relative rounded-xl overflow-hidden h-full">
-
 
         <div className="relative h-56 overflow-hidden">
           <img
@@ -89,14 +94,12 @@ const ProductCard = ({
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
 
-
           {!!(product.featured ?? product.isFeatured) && (
             <div className="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg">
               Featured
             </div>
           )}
 
-          
           {!isAdmin && (
             <button
               onClick={handleWishlistClick}
@@ -107,7 +110,6 @@ const ProductCard = ({
           )}
         </div>
 
-        
         <div className="p-4">
           <div className="flex justify-between items-start mb-2">
             <h3 className="text-lg font-semibold text-white line-clamp-1">{product.name}</h3>
@@ -120,44 +122,50 @@ const ProductCard = ({
           </div>
 
           <p className="text-orange-400 text-xl font-bold mb-3">Rs. {(product.price || 0).toLocaleString()}/-</p>
-
           <p className="text-gray-300 text-sm mb-4 line-clamp-2">{product.description || ''}</p>
 
-          
           {!isAdmin && (
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={handleCartClick}
-                disabled={adding}
-                className={`flex-grow py-2.5 rounded-lg font-medium transition-all duration-300 flex items-center justify-center gap-2 ${adding ? 'opacity-80 cursor-wait' : ''} ${justAdded || isInCartState ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white' : 'bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105'}`}
-              >
-                {adding ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
-                    Adding...
-                  </>
-                ) : justAdded ? (
-                  <>
-                    <FaCheck />
-                    Added!
-                  </>
-                ) : isInCartState ? (
-                  <>
-                    <FaCheck />
-                    In Cart
-                  </>
-                ) : (
-                  <>
-                    <FaShoppingCart />
-                    Add to Cart
-                  </>
-                )}
-              </button>
+              {product.stock === 0 ? (
+                <button
+                  disabled
+                  className="flex-grow py-2.5 rounded-lg font-medium bg-gray-600 text-gray-400 cursor-not-allowed"
+                >
+                  Out of Stock
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleCartClick}
+                  disabled={adding}
+                  className={`flex-grow py-2.5 rounded-lg font-medium transition-all duration-300 flex items-center justify-center gap-2 ${adding ? 'opacity-80 cursor-wait' : ''} ${justAdded || isInCartState ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white' : 'bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105'}`}
+                >
+                  {adding ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                      Adding...
+                    </>
+                  ) : justAdded ? (
+                    <>
+                      <FaCheck />
+                      Added!
+                    </>
+                  ) : isInCartState ? (
+                    <>
+                      <FaCheck />
+                      In Cart
+                    </>
+                  ) : (
+                    <>
+                      <FaShoppingCart />
+                      Add to Cart
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           )}
 
-        
           <div className="mt-3 flex flex-wrap gap-1">
             {(product.tags || []).map(tag => (
               <span
