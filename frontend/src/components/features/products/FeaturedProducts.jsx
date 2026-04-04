@@ -2,7 +2,7 @@ import React from 'react';
 import ProductCard from './ProductCard';
 import { useCart } from '../../../context/CartContext';
 
-const FeaturedProducts = ({ onAddToCart, onAddToWishlist, onProductSelectForSetup, products, isAdmin = false }) => {
+const FeaturedProducts = ({ onAddToCart, onProductSelectForSetup, products, isAdmin = false }) => {
   const { addToCart } = useCart();
 
   const handleAddToCart = async (product) => {
@@ -29,7 +29,6 @@ const FeaturedProducts = ({ onAddToCart, onAddToWishlist, onProductSelectForSetu
               key={product.id}
               product={product}
               onAddToCart={() => handleAddToCart(product)}
-              onAddToWishlist={() => onAddToWishlist && onAddToWishlist(product)}
               onProductSelectForSetup={onProductSelectForSetup}
               isAdmin={isAdmin}
             />

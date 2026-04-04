@@ -16,17 +16,18 @@ import ForgotPassword from '../pages/ForgotPassword';
 import { Storage } from '../utils/storage';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
+import { useWishlist } from '../context/WishlistContext';
 
 const App = () => {
   const { totalItemCount, addToCart: addToCartApi } = useCart();
   const { showToast } = useToast();
+  const { items: wishlistItems, count: wishlistCount, addToWishlist: addToWishlistApi, removeFromWishlist: removeFromWishlistApi } = useWishlist();
   const [currentPage, setCurrentPage] = useState('login');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [previousProduct, setPreviousProduct] = useState(null);
-  const [wishlist, setWishlist] = useState(Storage.getWishlist());
   const [currentOrderId, setCurrentOrderId] = useState(null);
 
   useEffect(() => {
@@ -146,59 +147,23 @@ const App = () => {
   };
 
 
-  const addToWishlist = (product) => {
-    setWishlist(prev => {
-      if (!prev.some(item => item.id === product.id)) {
-        const updatedWishlist = [...prev, product];
-        Storage.setWishlist(updatedWishlist);
-        window.dispatchEvent(new Event('wishlistUpdated'));
-        return updatedWishlist;
-      }
-      return prev;
-    });
-  };
-
-  const removeFromWishlist = (productId) => {
-    setWishlist(prev => {
-      const updatedWishlist = prev.filter(item => item.id !== productId);
-      Storage.setWishlist(updatedWishlist);
-      window.dispatchEvent(new Event('wishlistUpdated'));
-      return updatedWishlist;
-    });
-  };
-
-  const syncWishlist = () => {
-    const storedWishlist = Storage.getWishlist();
-    setWishlist(storedWishlist);
-  };
-
-  useEffect(() => {
-    const handleStorageUpdate = () => {
-      syncWishlist();
-    };
-
-    window.addEventListener('wishlistUpdated', handleStorageUpdate);
-    window.addEventListener('storage', handleStorageUpdate);
-
-    return () => {
-      window.removeEventListener('wishlistUpdated', handleStorageUpdate);
-      window.removeEventListener('storage', handleStorageUpdate);
-    };
-  }, []);
-
-
-  const moveFromWishlistToCart = async (product) => {
+  const addToWishlist = async (product) => {
     try {
-      await addToCartApi(product.id, 1);
-      removeFromWishlist(product.id);
-    } catch (e) {
-      showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
+      await addToWishlistApi(product.id);
+      showToast({ type: 'success', message: 'Added to wishlist!' });
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not add to wishlist' });
     }
   };
 
-  useEffect(() => {
-    Storage.setWishlist(wishlist);
-  }, [wishlist]);
+  const removeFromWishlist = async (productId) => {
+    try {
+      await removeFromWishlistApi(productId);
+      showToast({ type: 'success', message: 'Removed from wishlist' });
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not remove from wishlist' });
+    }
+  };
 
 
   if (isLoading) {
@@ -241,9 +206,6 @@ const App = () => {
     />;
   }
 
-  const wishlistCount = wishlist.length;
-
-
   switch (currentPage) {
     case 'profile':
       return (
@@ -254,6 +216,8 @@ const App = () => {
           onNavigateToCart={navigateToCart}
           onNavigateToAbout={navigateToAbout}
           onLogout={handleLogout}
+          wishlistCount={wishlistCount} 
+          cartCount={totalItemCount} 
         />
       );
     case 'history':
@@ -265,6 +229,8 @@ const App = () => {
           onNavigateToCart={navigateToCart}
           onNavigateToAbout={navigateToAbout}
           onLogout={handleLogout}
+          wishlistCount={wishlistCount}  
+          cartCount={totalItemCount}
         />
       );
     case 'order-history':
@@ -277,6 +243,8 @@ const App = () => {
           onNavigateToCart={navigateToCart}
           onNavigateToOrderDetails={navigateToOrderDetails}
           onLogout={handleLogout}
+          wishlistCount={wishlistCount}
+          cartCount={totalItemCount}
         />
       );
     case 'order-details':
@@ -290,6 +258,8 @@ const App = () => {
           onNavigateToAbout={navigateToAbout}
           onNavigateToCart={navigateToCart}
           onLogout={handleLogout}
+          wishlistCount={wishlistCount}
+          cartCount={totalItemCount}
         />
       );
     case 'wishlist':
@@ -313,6 +283,7 @@ const App = () => {
           onNavigateToAbout={navigateToAbout}
           onNavigateToCart={navigateToCart}
           onLogout={handleLogout}
+           wishlistCount={wishlistCount}
         />
       );
     case 'about':
@@ -324,6 +295,8 @@ const App = () => {
           onNavigateToWishlist={navigateToWishlist}
           onNavigateToCart={navigateToCart}
           onLogout={handleLogout}
+          wishlistCount={wishlistCount}
+          cartCount={totalItemCount} 
         />
       );
     case 'admin':
@@ -338,7 +311,6 @@ const App = () => {
       return (
         <ProductDetails
           selectedProduct={selectedProduct}
-          wishlist={wishlist}
           onNavigateToHome={navigateToHome}
           onNavigateToAbout={navigateToAbout}
           onAddToWishlist={addToWishlist}
@@ -368,7 +340,6 @@ const App = () => {
           onNavigateToAbout={navigateToAbout}
           onNavigateToProductDetails={navigateToProductDetails}
           onNavigateToHome={navigateToHome}
-          wishlist={wishlist}
           onAddToWishlist={addToWishlist}
           onRemoveFromWishlist={removeFromWishlist}
           cartCount={totalItemCount}

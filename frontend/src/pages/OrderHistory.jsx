@@ -11,7 +11,9 @@ const OrderHistory = ({
   onNavigateToAbout,
   onNavigateToCart,
   onNavigateToOrderDetails,
-  onLogout
+  onLogout,
+  wishlistCount, 
+  cartCount
 }) => {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
@@ -67,8 +69,8 @@ const OrderHistory = ({
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
       <Header
-        cartCount={0}
-        wishlistCount={0}
+        cartCount={cartCount}
+        wishlistCount={wishlistCount}
         onLogout={onLogout}
         onProfileOpen={onNavigateToProfile}
         onHistoryOpen={() => { }}

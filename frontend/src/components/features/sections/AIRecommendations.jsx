@@ -2,7 +2,7 @@ import React from 'react';
 import { FaRobot, FaMagic, FaStar, FaEye, FaPlus } from 'react-icons/fa';
 import ProductCard from '../products/ProductCard';
 
-const AIRecommendations = ({ products = [], onAddToCart, onAddToWishlist, onProductSelectForSetup }) => {
+const AIRecommendations = ({ products = [], onAddToCart, onProductSelectForSetup }) => {
 
   const recommendedProducts = (products || []).slice(0, 4);
 
@@ -48,7 +48,6 @@ const AIRecommendations = ({ products = [], onAddToCart, onAddToWishlist, onProd
               <ProductCard
                 product={product}
                 onAddToCart={onAddToCart}
-                onAddToWishlist={onAddToWishlist}
                 onProductSelectForSetup={onProductSelectForSetup}
               />
 

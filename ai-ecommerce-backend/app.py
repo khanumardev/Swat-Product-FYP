@@ -12,6 +12,8 @@ from routes.orders import orders_bp
 from routes.wishlist import wishlist_bp
 from routes.user import user_bp
 from routes.admin import admin_bp
+from routes.comments import comments_bp
+from routes.ratings import ratings_bp
 mail = Mail()
 
 def create_app(config_class=DevelopmentConfig):
@@ -55,6 +57,8 @@ def create_app(config_class=DevelopmentConfig):
     app.register_blueprint(wishlist_bp) 
     app.register_blueprint(user_bp)      
     app.register_blueprint(admin_bp)
+    app.register_blueprint(comments_bp)
+    app.register_blueprint(ratings_bp)
     @app.route("/api/health", methods=["GET"])
     def health():
         return jsonify({"status": "ok", "message": "Swat Products API is running."}), 200
