@@ -6,10 +6,6 @@ const ProductGrid = ({
   products,
   activeCategory,
   onCategoryChange,
-  onAddToWishlist,
-  wishlistItems,
-  onRemoveFromWishlist,
-  onUpdateCartQuantity,
   onProductSelectForSetup
 }) => {
   const categories = PRODUCT_GRID_CATEGORIES;
@@ -43,7 +39,6 @@ const ProductGrid = ({
               <ProductCard
                 key={product.id}
                 product={product}
-                onAddToWishlist={() => onAddToWishlist(product)}
                 onProductSelectForSetup={onProductSelectForSetup}
               />
             ))}

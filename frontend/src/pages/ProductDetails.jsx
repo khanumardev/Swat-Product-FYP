@@ -1,17 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { FaStar, FaStarHalfAlt, FaHeart, FaShoppingCart, FaCheck, FaArrowLeft, FaTruck, FaShieldAlt, FaUndoAlt } from 'react-icons/fa';
+import { FaStar, FaStarHalfAlt, FaHeart, FaShoppingCart, FaCheck, FaArrowLeft, FaTruck, FaShieldAlt, FaUndoAlt, FaThumbsUp, FaThumbsDown, FaTrash, FaReply } from 'react-icons/fa';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
 import ProductCard from '../components/features/products/ProductCard';
 import Chatbot from '../components/features/chatbot/Chatbot';
 import RevealSection from '../components/ui/RevealSection';
+import StarRating from '../components/ui/StarRating';
 import { useCart } from '../context/CartContext';
 import { useProducts } from '../context/ProductContext';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
+import { useWishlist } from '../context/WishlistContext';
+import { API_BASE_URL, getAuthToken } from '../utils/api';
 
 const ProductDetails = ({
   selectedProduct: propSelectedProduct,
-  wishlist,
   onNavigateToHome,
   onAddToWishlist,
   onRemoveFromWishlist,
@@ -31,9 +34,30 @@ const ProductDetails = ({
   const { addToCart, addingProductId, lineForProductId, items: cartItems } = useCart();
   const { products, getProductById } = useProducts();
   const { showToast } = useToast();
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const { confirm } = useConfirm();
+  const { isInWishlist, addToWishlist: addToWishlistApi, removeFromWishlist: removeFromWishlistApi } = useWishlist();
   const [qty, setQty] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState([]);
+
+  // Comments state
+  const [comments, setComments] = useState([]);
+  const [commentText, setCommentText] = useState('');
+  const [loadingComments, setLoadingComments] = useState(false);
+  const [submittingComment, setSubmittingComment] = useState(false);
+
+  // Ratings state
+  const [ratingStats, setRatingStats] = useState({
+    thumbs_up: 0,
+    thumbs_down: 0,
+    total_votes: 0,
+    star_rating: 0
+  });
+  const [userVote, setUserVote] = useState(null);
+  const [loadingRating, setLoadingRating] = useState(false);
+
+  // Auth state
+  const [authToken, setAuthToken] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
 
   const selectedProduct = propSelectedProduct
     ? getProductById(propSelectedProduct.id) || propSelectedProduct
@@ -45,12 +69,168 @@ const ProductDetails = ({
 
   useEffect(() => {
     if (selectedProduct) {
-      setIsWishlisted(wishlist.some(item => item.id === selectedProduct.id));
       setQty(1);
       const related = selectedProduct.completeSetupItems || [];
       setRelatedProducts(related.slice(0, 4));
+
+      // Load comments
+      loadComments(selectedProduct.id);
+      // Load rating stats
+      loadRatingStats(selectedProduct.id);
+      // Load user vote if authenticated
+      const token = getAuthToken();
+      setAuthToken(token);
+      if (token) {
+        loadUserVote(selectedProduct.id, token);
+        // Get current user from localStorage
+        const userStr = localStorage.getItem('user');
+        if (userStr) {
+          try {
+            setCurrentUser(JSON.parse(userStr));
+          } catch (e) {
+            console.error('Failed to parse user', e);
+          }
+        }
+      }
     }
-  }, [selectedProduct, wishlist]);
+  }, [selectedProduct]);
+
+  // Load comments for product
+  const loadComments = async (productId) => {
+    try {
+      setLoadingComments(true);
+      const response = await fetch(`${API_BASE_URL}/comments/product/${productId}`);
+      if (response.ok) {
+        const data = await response.json();
+        setComments(data.comments || []);
+      }
+    } catch (err) {
+      console.error('Failed to load comments:', err);
+    } finally {
+      setLoadingComments(false);
+    }
+  };
+
+  // Load rating stats
+  const loadRatingStats = async (productId) => {
+    try {
+      setLoadingRating(true);
+      const response = await fetch(`${API_BASE_URL}/ratings/product/${productId}`);
+      if (response.ok) {
+        const data = await response.json();
+        setRatingStats(data);
+      }
+    } catch (err) {
+      console.error('Failed to load rating stats:', err);
+    } finally {
+      setLoadingRating(false);
+    }
+  };
+
+  // Load user's vote if authenticated
+  const loadUserVote = async (productId, token) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/ratings/product/${productId}/user`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setUserVote(data.has_voted ? data.vote : null);
+      }
+    } catch (err) {
+      console.error('Failed to load user vote:', err);
+    }
+  };
+
+  // Submit comment
+  const handleSubmitComment = async () => {
+    if (!authToken) {
+      showToast({ type: 'warning', message: 'Please log in to comment.' });
+      return;
+    }
+
+    if (!commentText.trim()) {
+      showToast({ type: 'warning', message: 'Please enter a comment.' });
+      return;
+    }
+
+    try {
+      setSubmittingComment(true);
+      const response = await fetch(`${API_BASE_URL}/comments/product/${selectedProduct.id}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ content: commentText })
+      });
+
+      if (response.ok) {
+        setCommentText('');
+        showToast({ type: 'success', message: 'Comment added successfully!' });
+        await loadComments(selectedProduct.id);
+      } else {
+        const error = await response.json();
+        showToast({ type: 'error', message: error.error || 'Failed to add comment.' });
+      }
+    } catch (err) {
+      showToast({ type: 'error', message: 'Error adding comment.' });
+    } finally {
+      setSubmittingComment(false);
+    }
+  };
+
+  // Delete comment
+  const handleDeleteComment = async (commentId) => {
+    if (!authToken) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/comments/${commentId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${authToken}` }
+      });
+
+      if (response.ok) {
+        showToast({ type: 'success', message: 'Comment deleted!' });
+        await loadComments(selectedProduct.id);
+      } else {
+        showToast({ type: 'error', message: 'Failed to delete comment.' });
+      }
+    } catch (err) {
+      showToast({ type: 'error', message: 'Error deleting comment.' });
+    }
+  };
+
+  // Submit or update rating vote
+  const handleVote = async (voteValue) => {
+    if (!authToken) {
+      showToast({ type: 'warning', message: 'Please log in to vote.' });
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/ratings/product/${selectedProduct.id}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ vote: voteValue })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setRatingStats(data.stats);
+        setUserVote(voteValue);
+        showToast({ type: 'success', message: data.message });
+      } else {
+        const error = await response.json();
+        showToast({ type: 'error', message: error.error || 'Failed to submit vote.' });
+      }
+    } catch (err) {
+      showToast({ type: 'error', message: 'Error submitting vote.' });
+    }
+  };
 
   const cartLine = selectedProduct ? lineForProductId(selectedProduct.id) : null;
   const isInCart = !!cartLine;
@@ -58,19 +238,20 @@ const ProductDetails = ({
   // Check if product is in cart
   const isProductInCart = cartItems.some(item => item.product_id === selectedProduct?.id);
 
-  const handleWishlistClick = () => {
-    // Check if product is already in cart
-    if (isProductInCart) {
-      showToast({ type: 'warning', message: `${selectedProduct.name} is already in your cart!` });
-      return;
+  const handleWishlistClick = async () => {
+    if (!selectedProduct) return;
+
+    try {
+      if (isInWishlist(selectedProduct.id)) {
+        await removeFromWishlistApi(selectedProduct.id);
+        showToast({ type: 'success', message: 'Removed from wishlist' });
+      } else {
+        await addToWishlistApi(selectedProduct.id);
+        showToast({ type: 'success', message: 'Added to wishlist!' });
+      }
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not update wishlist' });
     }
-    
-    if (isWishlisted && onRemoveFromWishlist) {
-      onRemoveFromWishlist(selectedProduct.id);
-    } else if (onAddToWishlist) {
-      onAddToWishlist(selectedProduct);
-    }
-    setIsWishlisted(!isWishlisted);
   };
 
   const handleAddToCart = async () => {
@@ -83,10 +264,38 @@ const ProductDetails = ({
       showToast({ type: 'warning', message: `Only ${selectedProduct.stock} items available in stock!` });
       return;
     }
-    try {
-      await addToCart(selectedProduct.id, qty);
-    } catch (e) {
-      showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
+
+    // Check if product is in wishlist
+    const inWishlist = isInWishlist(selectedProduct.id);
+
+    if (inWishlist) {
+      const moveToCart = await confirm({
+        title: 'Product in Wishlist',
+        message: `${selectedProduct.name} is already in your wishlist. Do you want to move it to cart?`,
+        confirmText: 'Yes, Move to Cart',
+        cancelText: 'No, Keep in Wishlist',
+        type: 'warning'
+      });
+
+      if (moveToCart) {
+        try {
+          await addToCart(selectedProduct.id, qty);
+          await removeFromWishlistApi(selectedProduct.id);
+          showToast({ type: 'success', message: 'Product moved to cart!' });
+        } catch (e) {
+          showToast({ type: 'error', message: e?.message || 'Could not move to cart.' });
+        }
+      } else {
+        showToast({ type: 'info', message: 'Product kept in wishlist' });
+      }
+    } else {
+      // Normal add to cart (not in wishlist)
+      try {
+        await addToCart(selectedProduct.id, qty);
+        showToast({ type: 'success', message: 'Product added to cart!' });
+      } catch (e) {
+        showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
+      }
     }
   };
 
@@ -237,7 +446,6 @@ const ProductDetails = ({
                           type="button"
                           disabled
                           className="w-full py-4 rounded-lg font-semibold bg-gray-600 text-gray-400 cursor-not-allowed"
-                          onClick={() => showToast({ type: 'warning', message: `${selectedProduct.name} is out of stock!` })}
                         >
                           Out of Stock
                         </button>
@@ -289,10 +497,10 @@ const ProductDetails = ({
                         </button>
                         <button
                           onClick={handleWishlistClick}
-                          className={`py-4 px-6 rounded-lg font-semibold transition-all duration-300 flex items-center justify-center gap-2 text-lg border-2 ${isWishlisted ? 'bg-red-500/20 border-red-500 text-red-400 hover:bg-red-500/30' : 'bg-gray-800/50 border-gray-700 text-gray-300 hover:border-red-500 hover:text-red-400 hover:bg-gray-800'}`}
+                          className={`py-4 px-6 rounded-lg font-semibold transition-all duration-300 flex items-center justify-center gap-2 text-lg border-2 ${isInWishlist(selectedProduct?.id) ? 'bg-red-500/20 border-red-500 text-red-400 hover:bg-red-500/30' : 'bg-gray-800/50 border-gray-700 text-gray-300 hover:border-red-500 hover:text-red-400 hover:bg-gray-800'}`}
                         >
                           <FaHeart />
-                          {isWishlisted ? 'Saved' : 'Save'}
+                          {isInWishlist(selectedProduct?.id) ? 'Saved' : 'Save'}
                         </button>
                       </div>
                     )}
@@ -340,9 +548,7 @@ const ProductDetails = ({
                   <ProductCard
                     key={product.id}
                     product={product}
-                    onAddToWishlist={onAddToWishlist}
                     onProductSelectForSetup={onProductSelectForSetup}
-                    onRemoveFromWishlist={onRemoveFromWishlist}
                     isAdmin={isAdmin}
                   />
                 ))}
@@ -351,6 +557,165 @@ const ProductDetails = ({
           </section>
         </RevealSection>
       )}
+
+      {/* Product Rating Section */}
+      <RevealSection>
+        <section className="py-16 bg-gray-800/30">
+          <div className="container mx-auto px-4">
+            <div className="max-w-4xl mx-auto">
+              <h2 className="text-3xl font-bold mb-8 text-white">
+                <span className="bg-gradient-to-r from-orange-400 to-pink-400 bg-clip-text text-transparent">
+                  Community Rating
+                </span>
+              </h2>
+
+              <div className="bg-gray-800/50 rounded-2xl p-8 border border-gray-700/50">
+                {loadingRating ? (
+                  <div className="text-center py-8 text-gray-400">Loading ratings...</div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="flex flex-col items-center justify-center">
+                      <StarRating rating={ratingStats.star_rating} count={ratingStats.total_votes} size="lg" />
+                      <p className="text-gray-400 mt-4 text-center">
+                        Based on {ratingStats.total_votes} {ratingStats.total_votes === 1 ? 'vote' : 'votes'}
+                      </p>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between p-4 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <FaThumbsUp className={`text-2xl ${userVote === 1 ? 'text-green-400' : 'text-gray-400'}`} />
+                          <span className="text-white font-semibold">Thumbs Up</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-2xl font-bold text-green-400">{ratingStats.thumbs_up}</span>
+                          <button
+                            onClick={() => handleVote(1)}
+                            className={`px-4 py-2 rounded-lg transition-all ${userVote === 1
+                              ? 'bg-green-500 text-white'
+                              : 'bg-gray-600 text-gray-300 hover:bg-green-500/50'
+                              } ${!authToken ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            disabled={!authToken}
+                          >
+                            {userVote === 1 ? 'Voted' : 'Vote'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between p-4 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <FaThumbsDown className={`text-2xl ${userVote === -1 ? 'text-red-400' : 'text-gray-400'}`} />
+                          <span className="text-white font-semibold">Thumbs Down</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-2xl font-bold text-red-400">{ratingStats.thumbs_down}</span>
+                          <button
+                            onClick={() => handleVote(-1)}
+                            className={`px-4 py-2 rounded-lg transition-all ${userVote === -1
+                              ? 'bg-red-500 text-white'
+                              : 'bg-gray-600 text-gray-300 hover:bg-red-500/50'
+                              } ${!authToken ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            disabled={!authToken}
+                          >
+                            {userVote === -1 ? 'Voted' : 'Vote'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      </RevealSection>
+
+      {/* Comments Section */}
+      <RevealSection>
+        <section className="py-16">
+          <div className="container mx-auto px-4">
+            <div className="max-w-4xl mx-auto">
+              <h2 className="text-3xl font-bold mb-8 text-white">
+                <span className="bg-gradient-to-r from-orange-400 to-pink-400 bg-clip-text text-transparent">
+                  Customer Reviews ({comments.length})
+                </span>
+              </h2>
+
+              {/* Comment Input */}
+              {authToken && (
+                <div className="bg-gray-800/50 rounded-2xl p-6 border border-gray-700/50 mb-8">
+                  <h3 className="text-lg font-semibold text-white mb-4">Share Your Thoughts</h3>
+                  <textarea
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    placeholder="Write your review or comment here..."
+                    maxLength={5000}
+                    rows={4}
+                    className="w-full bg-gray-700/50 border border-gray-600 rounded-lg p-4 text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 resize-none"
+                  />
+                  <div className="flex justify-between items-center mt-4">
+                    <span className="text-sm text-gray-400">{commentText.length}/5000</span>
+                    <button
+                      onClick={handleSubmitComment}
+                      disabled={submittingComment || !commentText.trim()}
+                      className="px-6 py-2 bg-gradient-to-r from-orange-500 to-pink-500 text-white rounded-lg font-semibold hover:scale-105 transition-transform disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    >
+                      {submittingComment ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                          Posting...
+                        </>
+                      ) : (
+                        <>
+                          <FaReply />
+                          Post Review
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Comments List */}
+              {loadingComments ? (
+                <div className="text-center py-8 text-gray-400">Loading reviews...</div>
+              ) : comments.length === 0 ? (
+                <div className="text-center py-12 bg-gray-800/30 rounded-2xl border border-gray-700/50">
+                  <p className="text-gray-400 text-lg">No reviews yet. Be the first to share your thoughts!</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {comments.map((comment) => (
+                    <div
+                      key={comment.id}
+                      className="bg-gray-800/50 rounded-xl p-6 border border-gray-700/50 hover:border-gray-600/50 transition-all"
+                    >
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <p className="text-white font-semibold">{comment.username}</p>
+                          <p className="text-xs text-gray-500">
+                            {new Date(comment.created_at).toLocaleDateString()} {new Date(comment.created_at).toLocaleTimeString()}
+                          </p>
+                        </div>
+                        {authToken && (currentUser?.id === comment.user_id || currentUser?.is_admin) && (
+                          <button
+                            onClick={() => handleDeleteComment(comment.id)}
+                            className="text-red-400 hover:text-red-300 transition-colors p-2"
+                            title="Delete review"
+                          >
+                            <FaTrash />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-gray-300 text-sm leading-relaxed">{comment.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      </RevealSection>
 
       <RevealSection>
         <section>

@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { FaArrowLeft, FaHeart, FaShoppingCart, FaTimes } from 'react-icons/fa';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { useWishlist } from '../context/WishlistContext';
 import Header from '../components/layout/Header';
 import RevealSection from '../components/ui/RevealSection';
-import { Storage } from '../utils/storage';
 import { useCart } from '../context/CartContext';
 
 const Wishlist = ({
@@ -15,68 +15,85 @@ const Wishlist = ({
   onNavigateToAbout,
   onLogout
 }) => {
-  const { addToCart, totalItemCount, items: cartItems } = useCart();
+  const { addToCart, totalItemCount } = useCart();
   const { showToast } = useToast();
   const { confirm } = useConfirm();
-  const [wishlist, setWishlist] = useState([]);
+  const { items: wishlist, fetchWishlist, removeFromWishlist, loading } = useWishlist();
 
-  const loadWishlist = () => {
-    const storedWishlist = Storage.getWishlist();
-    setWishlist(storedWishlist);
-  };
-
+  // Fetch wishlist on component mount
   useEffect(() => {
-    loadWishlist();
+    fetchWishlist();
+  }, [fetchWishlist]);
 
-    const handleWishlistUpdate = () => {
-      loadWishlist();
-    };
+  const removeFromWishlistWithConfirm = async (item) => {
+    // Get product info from the nested product object
+    const product = item.product;
+    const productName = product?.name || 'this item';
+    const productId = item.product_id || product?.id;
 
-    window.addEventListener('storage', handleWishlistUpdate);
-    window.addEventListener('wishlistUpdated', handleWishlistUpdate);
-
-    return () => {
-      window.removeEventListener('storage', handleWishlistUpdate);
-      window.removeEventListener('wishlistUpdated', handleWishlistUpdate);
-    };
-  }, []);
-
-  const removeFromWishlist = async (item) => {
     const userConfirmed = await confirm({
       title: 'Remove from Wishlist',
-      message: `Are you sure you want to remove "${item.name}" from your wishlist?`,
+      message: `Are you sure you want to remove "${productName}" from your wishlist?`,
       confirmText: 'Yes, Remove',
       type: 'danger'
     });
 
     if (!userConfirmed) return;
 
-    const updatedWishlist = wishlist.filter(wi => wi.id !== item.id);
-    setWishlist(updatedWishlist);
-    Storage.setWishlist(updatedWishlist);
-    window.dispatchEvent(new Event('wishlistUpdated'));
-    showToast({ type: 'success', message: 'Item removed from wishlist' });
+    try {
+      await removeFromWishlist(productId);
+      showToast({ type: 'success', message: 'Item removed from wishlist' });
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not remove from wishlist' });
+    }
   };
 
   const moveToCart = async (item) => {
-    const isInCart = cartItems.some(cartItem => cartItem.product_id === item.id);
+    const product = item.product;
+    const productId = item.product_id || product?.id;
+    const productName = product?.name || 'this item';
+    const productStock = product?.stock || 0;
 
-    if (isInCart) {
-      showToast({ type: 'warning', message: `${item.name} is already in your cart!` });
+    if (productStock === 0) {
+      showToast({ type: 'warning', message: `${productName} is out of stock!` });
       return;
     }
 
     try {
-      await addToCart(item.id, 1);
-      const updatedWishlist = wishlist.filter(wishlistItem => wishlistItem.id !== item.id);
-      setWishlist(updatedWishlist);
-      Storage.setWishlist(updatedWishlist);
-      window.dispatchEvent(new Event('wishlistUpdated'));
-      showToast({ type: 'success', message: `${item.name} added to cart!` });
+      await addToCart(productId, 1);
+      try {
+        await removeFromWishlist(productId);
+      } catch {
+        // Item already removed from wishlist
+      }
+      showToast({ type: 'success', message: `${productName} added to cart!` });
     } catch (e) {
       showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
     }
   };
+
+  // Helper to get product info from wishlist item
+  const getProduct = (item) => item.product || item;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
+        <Header
+          cartCount={totalItemCount}
+          wishlistCount={0}
+          onLogout={onLogout}
+          onProfileOpen={onNavigateToProfile}
+          onHistoryOpen={onNavigateToHistory}
+          onWishlistOpen={() => {}}
+          onCartOpen={onNavigateToCart}
+          onAboutOpen={onNavigateToAbout}
+        />
+        <div className="container mx-auto px-4 py-8 flex justify-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500"></div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
@@ -133,56 +150,61 @@ const Wishlist = ({
             </RevealSection>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {wishlist.map((item) => (
-                <RevealSection key={item.id}>
-                  <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl overflow-hidden border border-gray-700/50 hover:border-red-500/50 transition-all duration-300 hover:scale-[1.02] group">
-                    <div className="relative h-48 overflow-hidden">
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                      />
-                      <button
-                        onClick={() => removeFromWishlist(item)}
-                        className="absolute top-3 right-3 bg-gray-900/80 hover:bg-red-500 text-white w-8 h-8 rounded-full flex items-center justify-center transition-colors"
-                      >
-                        <FaTimes />
-                      </button>
-                    </div>
-                    <div className="p-5">
-                      <div className="flex justify-between items-start mb-3">
-                        <div>
-                          <h3 className="text-lg font-semibold text-white mb-1">{item.name}</h3>
-                          <span className="text-gray-400 text-sm">{item.category}</span>
+              {wishlist.map((item) => {
+                const product = item.product;
+                if (!product) return null;
+                
+                return (
+                  <RevealSection key={item.id}>
+                    <div className="bg-gray-800/50 backdrop-blur-sm rounded-2xl overflow-hidden border border-gray-700/50 hover:border-red-500/50 transition-all duration-300 hover:scale-[1.02] group">
+                      <div className="relative h-48 overflow-hidden">
+                        <img
+                          src={product.image_url || product.image || 'https://via.placeholder.com/300?text=Product'}
+                          alt={product.name}
+                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                        />
+                        <button
+                          onClick={() => removeFromWishlistWithConfirm(item)}
+                          className="absolute top-3 right-3 bg-gray-900/80 hover:bg-red-500 text-white w-8 h-8 rounded-full flex items-center justify-center transition-colors"
+                        >
+                          <FaTimes />
+                        </button>
+                      </div>
+                      <div className="p-5">
+                        <div className="flex justify-between items-start mb-3">
+                          <div>
+                            <h3 className="text-lg font-semibold text-white mb-1">{product.name}</h3>
+                            <span className="text-gray-400 text-sm">{product.category}</span>
+                          </div>
+                          <span className="text-2xl font-bold text-orange-400">
+                            Rs. {(product.price || 0).toLocaleString()}
+                          </span>
                         </div>
-                        <span className="text-2xl font-bold text-orange-400">
-                          Rs. {item.price.toLocaleString()}
-                        </span>
-                      </div>
 
-                      <div className="flex gap-3 mt-4">
-                        {item.stock === 0 ? (
-                          <button
-                            disabled
-                            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium bg-gray-600 text-gray-400 cursor-not-allowed"
-                          >
-                            <FaShoppingCart />
-                            Out of Stock
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => moveToCart(item)}
-                            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105"
-                          >
-                            <FaShoppingCart />
-                            Add to Cart
-                          </button>
-                        )}
+                        <div className="flex gap-3 mt-4">
+                          {product.stock === 0 ? (
+                            <button
+                              disabled
+                              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium bg-gray-600 text-gray-400 cursor-not-allowed"
+                            >
+                              <FaShoppingCart />
+                              Out of Stock
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => moveToCart(item)}
+                              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white hover:scale-105"
+                            >
+                              <FaShoppingCart />
+                              Add to Cart
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </RevealSection>
-              ))}
+                  </RevealSection>
+                );
+              })}
             </div>
           )}
         </div>

@@ -23,9 +23,6 @@ const Home = ({
   onNavigateToCart,
   onNavigateToAbout,
   onNavigateToProductDetails,
-  wishlist,
-  onAddToWishlist,
-  onRemoveFromWishlist,
   cartCount,
   wishlistCount
 }) => {
@@ -99,14 +96,14 @@ const Home = ({
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900 text-white overflow-hidden">
-      
+
       <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-gradient-to-r from-orange-500/5 to-pink-500/5 rounded-full blur-3xl animate-pulse"></div>
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-gradient-to-r from-purple-500/5 to-blue-500/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
         <div className="absolute top-3/4 left-1/2 w-64 h-64 bg-gradient-to-r from-green-500/5 to-cyan-500/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
       </div>
 
-      
+
       <Header
         cartCount={cartCount}
         wishlistCount={wishlistCount}
@@ -118,32 +115,31 @@ const Home = ({
         onAboutOpen={onNavigateToAbout}
       />
 
-      
+
       <RevealSection className="stagger-1">
         <section>
           <Hero />
         </section>
       </RevealSection>
 
-      
+
       <RevealSection className="stagger-2">
         <section>
           <SearchSection onSearch={handleSearch} />
         </section>
       </RevealSection>
 
-      
+
       <RevealSection className="bg-gray-800/20 stagger-3">
         <section>
           <AIRecommendations
             products={(products || []).filter(p => p.rating >= 4).sort(() => 0.5 - Math.random()).slice(0, 4)}
-            onAddToWishlist={onAddToWishlist}
             onProductSelectForSetup={onNavigateToProductDetails}
           />
         </section>
       </RevealSection>
 
-      
+
       <RevealSection className="py-16 stagger-4">
         <section>
           <div className="container mx-auto px-4">
@@ -164,7 +160,7 @@ const Home = ({
         </section>
       </RevealSection>
 
-      
+
       <RevealSection className="stagger-5">
         <section>
           <UseCaseBar
@@ -175,7 +171,7 @@ const Home = ({
         </section>
       </RevealSection>
 
-      
+
       <RevealSection className="py-16 stagger-6">
         <section id="our-products">
           <div className="container mx-auto px-4">
@@ -196,17 +192,13 @@ const Home = ({
               products={filteredProducts}
               activeCategory={activeCategory}
               onCategoryChange={setActiveCategory}
-              onAddToWishlist={onAddToWishlist}
               onProductSelectForSetup={onNavigateToProductDetails}
-              wishlistItems={wishlist}
-              onRemoveFromWishlist={onRemoveFromWishlist}
-              onUpdateCartQuantity={() => { }}
             />
           </div>
         </section>
       </RevealSection>
 
-      
+
       <RevealSection className="py-16 bg-gradient-to-b from-gray-800/50 to-gray-900/50 stagger-7">
         <section>
           <div className="container mx-auto px-4">
@@ -220,15 +212,13 @@ const Home = ({
             </div>
             <FeaturedProducts
               products={(featuredProducts || []).slice(0, 4)}
-              onAddToWishlist={onAddToWishlist}
               onProductSelectForSetup={onNavigateToProductDetails}
-              wishlistItems={wishlist}
             />
           </div>
         </section>
       </RevealSection>
 
-      
+
       <RevealSection className="py-16 stagger-8">
         <section>
           <div className="container mx-auto px-4">
@@ -237,17 +227,17 @@ const Home = ({
         </section>
       </RevealSection>
 
-      
+
       <RevealSection className="stagger-9">
         <section>
           <Footer />
         </section>
       </RevealSection>
 
-      
+
       <Chatbot />
 
-      
+
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         className="fixed bottom-28 right-8 z-40 bg-gradient-to-r from-gray-800 to-gray-900 text-white p-3 rounded-full shadow-2xl hover:shadow-3xl hover:scale-110 transition-all duration-300 border border-gray-700/50 hidden md:flex items-center justify-center group"

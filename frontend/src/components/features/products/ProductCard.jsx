@@ -1,28 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { FaStar, FaStarHalfAlt, FaHeart, FaShoppingCart, FaCheck } from 'react-icons/fa';
-import { Storage } from '../../../utils/storage';
 import { useCart } from '../../../context/CartContext';
 import { useToast } from '../../../context/ToastContext';
+import { useConfirm } from '../../../context/ConfirmContext';
+import { useWishlist } from '../../../context/WishlistContext';
 
 const ProductCard = ({
   product,
   onAddToCart,
-  onAddToWishlist,
   onProductSelectForSetup,
-  onRemoveFromWishlist,
   isAdmin = false
 }) => {
-  const { addToCart, addingProductId, lastAddedProductId, lineForProductId, items: cartItems } = useCart();
+  const { addToCart, addingProductId, lastAddedProductId, lineForProductId } = useCart();
   const { showToast } = useToast();
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const { confirm } = useConfirm();
+  const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
 
   const line = lineForProductId(product.id);
   const isInCartState = !!line;
-
-  useEffect(() => {
-    const wishlist = Storage.getWishlist();
-    setIsWishlisted(wishlist.some(item => item.id === product.id));
-  }, [product.id]);
+  const isWishlisted = isInWishlist(product.id);
 
   const renderStars = (rating) => {
     const stars = [];
@@ -45,34 +41,61 @@ const ProductCard = ({
     return stars;
   };
 
-  const handleWishlistClick = (e) => {
+  const handleWishlistClick = async (e) => {
     e.stopPropagation();
 
-    const isInCart = cartItems.some(cartItem => cartItem.product_id === product.id);
-
-    if (isInCart) {
-      showToast({ type: 'warning', message: 'Product is already in your cart!' });
-      return;
+    try {
+      if (isWishlisted) {
+        await removeFromWishlist(product.id);
+        showToast({ type: 'success', message: 'Removed from wishlist' });
+      } else {
+        await addToWishlist(product.id);
+        showToast({ type: 'success', message: 'Added to wishlist!' });
+      }
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not update wishlist' });
     }
-
-    if (isWishlisted && onRemoveFromWishlist) {
-      onRemoveFromWishlist(product.id);
-    } else if (onAddToWishlist) {
-      onAddToWishlist(product);
-    }
-    setIsWishlisted(!isWishlisted);
   };
 
   const handleCartClick = async (e) => {
     e.stopPropagation();
-    if (onAddToCart) {
-      onAddToCart(product);
-      return;
-    }
-    try {
-      await addToCart(product.id, 1);
-    } catch (err) {
-      showToast({ type: 'error', message: err?.message || 'Could not add to cart.' });
+
+    if (isWishlisted) {
+      const moveToCart = await confirm({
+        title: 'Product in Wishlist',
+        message: `${product.name} is already in your wishlist. Do you want to move it to cart?`,
+        confirmText: 'Yes, Move to Cart',
+        cancelText: 'No, Keep in Wishlist',
+        type: 'warning'
+      });
+
+      if (moveToCart) {
+        try {
+          if (onAddToCart) {
+            onAddToCart(product);
+          } else {
+            await addToCart(product.id, 1);
+          }
+          await removeFromWishlist(product.id);
+          showToast({ type: 'success', message: 'Product moved to cart!' });
+        } catch (err) {
+          showToast({ type: 'error', message: err?.message || 'Could not move to cart.' });
+        }
+      } else {
+        showToast({ type: 'info', message: 'Product kept in wishlist' });
+      }
+    } else {
+      // Normal add to cart (not in wishlist)
+      if (onAddToCart) {
+        onAddToCart(product);
+        return;
+      }
+      try {
+        await addToCart(product.id, 1);
+        showToast({ type: 'success', message: 'Product added to cart!' });
+      } catch (err) {
+        showToast({ type: 'error', message: err?.message || 'Could not add to cart.' });
+      }
     }
   };
 

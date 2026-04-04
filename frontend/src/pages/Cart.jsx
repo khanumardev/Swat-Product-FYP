@@ -16,7 +16,8 @@ const Cart = ({
   onNavigateToWishlist,
   onNavigateToAbout,
   onNavigateToCart,
-  onLogout
+  onLogout,
+  wishlistCount
 }) => {
   const {
     items,
@@ -86,13 +87,11 @@ const Cart = ({
       return;
     }
     
-    // ========== CHECK STOCK LIMIT ==========
     const product = productOf(line);
     if (product && next > product.stock) {
       showToast({ type: 'warning', message: `Only ${product.stock} items available in stock!` });
       return;
     }
-    // ========== END OF STOCK CHECK ==========
     
     setPendingLineId(line.id);
     try {
@@ -245,7 +244,7 @@ const Cart = ({
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
         <Header
           cartCount={totalItemCount}
-          wishlistCount={Storage.getWishlist().length}
+          wishlistCount={wishlistCount}
           onLogout={onLogout}
           onProfileOpen={onNavigateToProfile}
           onHistoryOpen={onNavigateToHistory}
@@ -316,7 +315,7 @@ const Cart = ({
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
         <Header
           cartCount={totalItemCount}
-          wishlistCount={Storage.getWishlist().length}
+          wishlistCount={wishlistCount}
           onLogout={onLogout}
           onProfileOpen={onNavigateToProfile}
           onHistoryOpen={onNavigateToHistory}
@@ -504,7 +503,7 @@ const Cart = ({
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
       <Header
         cartCount={totalItemCount}
-        wishlistCount={Storage.getWishlist().length}
+        wishlistCount={wishlistCount}
         onLogout={onLogout}
         onProfileOpen={onNavigateToProfile}
         onHistoryOpen={onNavigateToHistory}

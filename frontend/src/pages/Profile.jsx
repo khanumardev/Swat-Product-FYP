@@ -12,7 +12,9 @@ const Profile = ({
   onNavigateToWishlist,
   onNavigateToCart,
   onNavigateToAbout,
-  onLogout
+  onLogout,
+  wishlistCount, 
+  cartCount
 }) => {
   const { user, refreshMe } = useAuth();
   const { showToast } = useToast();
@@ -95,8 +97,8 @@ const Profile = ({
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
       <Header
-        cartCount={0}
-        wishlistCount={0}
+        cartCount={cartCount}
+        wishlistCount={wishlistCount}
         onLogout={onLogout}
         onProfileOpen={() => {}}
         onHistoryOpen={onNavigateToHistory}

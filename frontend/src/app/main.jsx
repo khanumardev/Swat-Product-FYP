@@ -6,6 +6,7 @@ import { AuthProvider } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
 import { ToastProvider } from '../context/ToastContext';
 import { ConfirmProvider } from '../context/ConfirmContext';
+import { WishlistProvider } from '../context/WishlistContext';
 import '../styles/index.css';
 
 
@@ -17,9 +18,11 @@ if (rootElement) {
         <ConfirmProvider>
           <AuthProvider>
             <CartProvider>
-              <ProductProvider>
-                <App />
-              </ProductProvider>
+              <WishlistProvider>
+                <ProductProvider>
+                  <App />
+                </ProductProvider>
+              </WishlistProvider>
             </CartProvider>
           </AuthProvider>
         </ConfirmProvider>
