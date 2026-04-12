@@ -99,7 +99,7 @@ const Header = ({
             {!isAdmin && (
               <nav className="hidden md:block">
                 <ul className="flex gap-8">
-                  <li>
+                  {/* <li>
                     <a
                       href="#dashboard"
                       className="text-gray-300 hover:text-orange-400 transition-all duration-300 font-medium group relative"
@@ -107,7 +107,7 @@ const Header = ({
                       Dashboard
                       <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-orange-500 to-pink-500 group-hover:w-full transition-all duration-300"></span>
                     </a>
-                  </li>
+                  </li> */}
                   <li>
                     <button
                       onClick={handleNavigation(onAboutOpen)}

@@ -97,8 +97,8 @@ def create_order(current_user_id):
     print(f"📦 User ID: {current_user_id}")
     print(f"📝 Received data: {data}")
     
-    # FIX: Get cart items with eager loading to avoid lazy loading issues
-    # Use joinedload or explicit query to ensure product relationship is loaded
+    
+    
     cart_items = Cart.query.filter_by(user_id=current_user_id).all()
     print(f"🛒 Cart items found: {len(cart_items)}")
     
@@ -106,10 +106,10 @@ def create_order(current_user_id):
         print("❌ Cart is empty")
         return jsonify({"error": "Cart is empty."}), 400
     
-    # FIX: Pre-load and store cart data to avoid session issues later
+    
     cart_data = []
     for idx, item in enumerate(cart_items):
-        product = item.product  # Load product while session is fresh
+        product = item.product  
         if product:
             cart_data.append({
                 "product_id": product.id,
@@ -126,7 +126,7 @@ def create_order(current_user_id):
         print("❌ No valid products in cart")
         return jsonify({"error": "No valid products in cart."}), 400
     
-    # Validate required fields
+    
     required_fields = ["payment_method", "customer_name", "customer_email", "customer_phone", "customer_address"]
     for field in required_fields:
         if not data.get(field):
@@ -138,7 +138,7 @@ def create_order(current_user_id):
         print(f"❌ Invalid payment method: {payment_method}")
         return jsonify({"error": "Invalid payment method."}), 400
     
-    # Calculate total amount using pre-loaded cart data
+    
     total_amount = 0
     
     print("\n📊 Calculating order totals...")
@@ -147,7 +147,7 @@ def create_order(current_user_id):
         total_amount += item_total
         print(f"   {item['name']}: {item['quantity']} x Rs.{item['price']} = Rs.{item_total}")
     
-    # Add shipping if applicable
+    
     shipping = 0 if total_amount > 5000 else 200
     total_amount += shipping
     print(f"\n💰 Subtotal: Rs.{total_amount - shipping}")
@@ -170,7 +170,7 @@ def create_order(current_user_id):
         db.session.flush()
         print(f"✅ Order created with ID: {order.id}, Number: {order.order_number}")
         
-        # Create order items using pre-loaded cart data
+        
         print("📝 Creating order items...")
         for item in cart_data:
             order_item = OrderItem(
@@ -184,14 +184,14 @@ def create_order(current_user_id):
             db.session.add(order_item)
         print(f"✅ {len(cart_data)} order items created")
         
-        # ========== REDUCE STOCK FOR EACH PRODUCT (FIX) ==========
-        # FIX: Query products fresh from database to ensure they are in current session
+        
+        
         print("\n🔄 REDUCING STOCK...")
-        from models.product import Product  # Import at function level if not already imported at top
+        from models.product import Product  
         
         stock_updates = {}
         for item in cart_data:
-            # Re-query product from database to ensure it's tracked in current session
+            
             product = Product.query.get(item["product_id"])
             if product:
                 old_stock = product.stock
@@ -200,7 +200,7 @@ def create_order(current_user_id):
                     product.stock = 0
                 print(f"   {product.name}: {old_stock} → {product.stock} (reduced by {item['quantity']})")
                 stock_updates[item["product_id"]] = product.stock
-                # Mark product for update in session
+                
                 db.session.add(product)
             else:
                 print(f"   ⚠️  Product ID {item['product_id']} not found for stock update")
@@ -209,22 +209,22 @@ def create_order(current_user_id):
             raise ValueError("No products were updated for stock reduction")
         
         print(f"✅ Stock reduced for {len(stock_updates)} products")
-        # ========== END OF STOCK REDUCTION ==========
         
-        # Clear cart after successful order creation
+        
+        
         print("\n🗑️ Clearing cart...")
         for cart_item in cart_items:
             db.session.delete(cart_item)
         print("✅ Cart cleared")
         
-        # Single commit for all changes
+        
         db.session.commit()
         print("\n" + "="*60)
         print("✅✅✅ ORDER COMPLETED SUCCESSFULLY! ✅✅✅")
         print(f"📊 Stock updates: {stock_updates}")
         print("="*60 + "\n")
         
-        # Send confirmation email (don't fail if email fails)
+        
         try:
             send_order_status_email(order, order.customer_email, order.customer_name, None, "pending")
             print("📧 Confirmation email sent")

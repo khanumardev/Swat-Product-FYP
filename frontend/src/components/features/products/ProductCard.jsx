@@ -11,7 +11,7 @@ const ProductCard = ({
   onProductSelectForSetup,
   isAdmin = false
 }) => {
-  const { addToCart, addingProductId, lastAddedProductId, lineForProductId } = useCart();
+  const { addToCart, addingProductId, lastAddedProductId, lineForProductId, items: cartItems, removeFromCart } = useCart();
   const { showToast } = useToast();
   const { confirm } = useConfirm();
   const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
@@ -19,6 +19,7 @@ const ProductCard = ({
   const line = lineForProductId(product.id);
   const isInCartState = !!line;
   const isWishlisted = isInWishlist(product.id);
+  const isInCart = cartItems.some(item => item.product_id === product.id);
 
   const renderStars = (rating) => {
     const stars = [];
@@ -44,6 +45,78 @@ const ProductCard = ({
   const handleWishlistClick = async (e) => {
     e.stopPropagation();
 
+    // Case 1: Product is in cart but NOT in wishlist
+    if (isInCart && !isWishlisted) {
+      const action = await confirm({
+        title: 'Product Already in Cart',
+        message: `${product.name} is already in your cart. What would you like to do?`,
+        confirmText: 'Move to Wishlist',
+        cancelText: 'Cancel',
+        thirdOption: true,
+        thirdOptionText: 'Add to Both',
+        type: 'cart-wishlist'
+      });
+
+      if (action === 'confirm') {
+        // Move to Wishlist (remove from cart, add to wishlist)
+        try {
+          const cartItem = cartItems.find(item => item.product_id === product.id);
+          if (cartItem) {
+            await removeFromCart(cartItem.id);
+          }
+          await addToWishlist(product.id);
+          showToast({ type: 'success', message: 'Product moved to wishlist!' });
+        } catch (error) {
+          showToast({ type: 'error', message: error?.message || 'Could not move to wishlist' });
+        }
+      } else if (action === 'thirdOption') {
+        // Add to Both (keep in cart, add to wishlist)
+        try {
+          await addToWishlist(product.id);
+          showToast({ type: 'success', message: 'Product added to wishlist (kept in cart)!' });
+        } catch (error) {
+          showToast({ type: 'error', message: error?.message || 'Could not add to wishlist' });
+        }
+      }
+      return;
+    }
+
+    // Case 2: Product is in both cart and wishlist
+    if (isInCart && isWishlisted) {
+      const action = await confirm({
+        title: 'Product in Cart & Wishlist',
+        message: `${product.name} is already in your cart and wishlist. What would you like to do?`,
+        confirmText: 'Remove from Cart',
+        cancelText: 'Remove from Wishlist',
+        thirdOption: true,
+        thirdOptionText: 'Keep Both',
+        type: 'warning'
+      });
+
+      if (action === 'confirm') {
+        // Remove from cart only
+        try {
+          const cartItem = cartItems.find(item => item.product_id === product.id);
+          if (cartItem) {
+            await removeFromCart(cartItem.id);
+          }
+          showToast({ type: 'success', message: 'Product removed from cart!' });
+        } catch (error) {
+          showToast({ type: 'error', message: error?.message || 'Could not remove from cart' });
+        }
+      } else if (action === 'cancel') {
+        // Remove from wishlist only
+        try {
+          await removeFromWishlist(product.id);
+          showToast({ type: 'success', message: 'Product removed from wishlist!' });
+        } catch (error) {
+          showToast({ type: 'error', message: error?.message || 'Could not remove from wishlist' });
+        }
+      }
+      return;
+    }
+
+    // Case 3: Normal wishlist toggle (product not in cart)
     try {
       if (isWishlisted) {
         await removeFromWishlist(product.id);
@@ -60,6 +133,12 @@ const ProductCard = ({
   const handleCartClick = async (e) => {
     e.stopPropagation();
 
+    if (product.stock === 0) {
+      showToast({ type: 'warning', message: `${product.name} is out of stock!` });
+      return;
+    }
+
+    // Check if product is in wishlist
     if (isWishlisted) {
       const moveToCart = await confirm({
         title: 'Product in Wishlist',
@@ -69,7 +148,7 @@ const ProductCard = ({
         type: 'warning'
       });
 
-      if (moveToCart) {
+      if (moveToCart === 'confirm') {
         try {
           if (onAddToCart) {
             onAddToCart(product);
@@ -81,8 +160,6 @@ const ProductCard = ({
         } catch (err) {
           showToast({ type: 'error', message: err?.message || 'Could not move to cart.' });
         }
-      } else {
-        showToast({ type: 'info', message: 'Product kept in wishlist' });
       }
     } else {
       // Normal add to cart (not in wishlist)
