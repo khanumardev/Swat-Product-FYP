@@ -32,13 +32,13 @@ const AboutUs = ({
         onHistoryOpen={onNavigateToHistory}
         onWishlistOpen={onNavigateToWishlist}
         onCartOpen={onNavigateToCart}
-        onAboutOpen={() => {}}
+        onAboutOpen={() => { }}
       />
 
       <main className="container mx-auto px-4 py-8 max-w-7xl">
 
         <RevealSection>
-         
+
           <button
             onClick={onNavigateToHome}
             className="mb-8 flex items-center gap-2 text-orange-400 hover:text-orange-300 transition group"
@@ -48,7 +48,7 @@ const AboutUs = ({
           </button>
         </RevealSection>
 
-       
+
         <RevealSection className="text-center mb-24 stagger-1">
           <h1 className="text-5xl md:text-7xl font-bold mb-6">
             <span className="bg-gradient-to-r from-orange-400 via-pink-400 to-purple-400 bg-clip-text text-transparent animate-gradient">
@@ -64,7 +64,7 @@ const AboutUs = ({
           </p>
         </RevealSection>
 
-       
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center mb-24">
           <RevealSection className="stagger-2">
             <h2 className="text-4xl md:text-5xl font-bold mb-6 text-white">
@@ -105,7 +105,7 @@ const AboutUs = ({
           </RevealSection>
         </div>
 
-       
+
         <RevealSection className="mb-24 stagger-4">
           <div className="bg-gradient-to-r from-gray-800/60 to-gray-900/60 backdrop-blur-md rounded-3xl p-12 border border-gray-700/50 shadow-2xl">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
@@ -129,7 +129,7 @@ const AboutUs = ({
           </div>
         </RevealSection>
 
-       
+
         <RevealSection className="mb-24 stagger-5">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-4 text-white">
@@ -142,7 +142,7 @@ const AboutUs = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-           
+
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2rem] p-8 border border-gray-700/50 hover:border-orange-500/30 transition-all duration-300 hover:-translate-y-2 group">
               <div className="w-20 h-20 bg-gradient-to-br from-orange-500 to-pink-500 rounded-2xl flex items-center justify-center font-bold text-3xl text-white mb-6 shadow-lg shadow-orange-500/20 group-hover:scale-110 transition-transform">
                 UK
@@ -159,7 +159,7 @@ const AboutUs = ({
               </div>
             </div>
 
-           
+
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2rem] p-8 border border-gray-700/50 hover:border-purple-500/30 transition-all duration-300 hover:-translate-y-2 group">
               <div className="w-20 h-20 bg-gradient-to-br from-purple-500 to-blue-500 rounded-2xl flex items-center justify-center font-bold text-3xl text-white mb-6 shadow-lg shadow-purple-500/20 group-hover:scale-110 transition-transform">
                 AF
@@ -175,7 +175,7 @@ const AboutUs = ({
               </div>
             </div>
 
-           
+
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2rem] p-8 border border-gray-700/50 hover:border-pink-500/30 transition-all duration-300 hover:-translate-y-2 group">
               <div className="w-20 h-20 bg-gradient-to-br from-pink-500 to-red-500 rounded-2xl flex items-center justify-center font-bold text-3xl text-white mb-6 shadow-lg shadow-pink-500/20 group-hover:scale-110 transition-transform">
                 AK
@@ -193,7 +193,7 @@ const AboutUs = ({
           </div>
         </RevealSection>
 
-       
+
         <RevealSection className="mb-24 stagger-6">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-4 text-white">
@@ -222,7 +222,7 @@ const AboutUs = ({
           </div>
         </RevealSection>
 
-       
+
         <RevealSection className="mb-24 stagger-7 max-w-4xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-4 text-white">
@@ -279,7 +279,7 @@ const AboutUs = ({
           </div>
         </RevealSection>
 
-       
+
         <RevealSection className="bg-gradient-to-r from-gray-800/80 to-gray-900/80 backdrop-blur-md rounded-[3rem] p-12 text-center border border-gray-700/50 shadow-3xl stagger-8">
           <h2 className="text-4xl md:text-5xl font-bold mb-6 text-white leading-tight">
             Ready to simplify <br />

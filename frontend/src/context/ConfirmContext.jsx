@@ -19,8 +19,9 @@ export const ConfirmProvider = ({ children }) => {
         type: 'danger',
         confirmText: 'Confirm',
         cancelText: 'Cancel',
+        thirdOption: false,
+        thirdOptionText: 'Third Option',
     });
-
 
     const resolveRef = useRef(null);
 
@@ -32,8 +33,9 @@ export const ConfirmProvider = ({ children }) => {
             type: options.type || 'danger',
             confirmText: options.confirmText || 'Confirm',
             cancelText: options.cancelText || 'Cancel',
+            thirdOption: options.thirdOption || false,
+            thirdOptionText: options.thirdOptionText || 'Third Option',
         });
-
 
         return new Promise((resolve) => {
             resolveRef.current = resolve;
@@ -43,7 +45,7 @@ export const ConfirmProvider = ({ children }) => {
     const handleConfirm = useCallback(() => {
         setModalState(prev => ({ ...prev, isOpen: false }));
         if (resolveRef.current) {
-            resolveRef.current(true);
+            resolveRef.current('confirm');
             resolveRef.current = null;
         }
     }, []);
@@ -51,7 +53,15 @@ export const ConfirmProvider = ({ children }) => {
     const handleCancel = useCallback(() => {
         setModalState(prev => ({ ...prev, isOpen: false }));
         if (resolveRef.current) {
-            resolveRef.current(false);
+            resolveRef.current('cancel');
+            resolveRef.current = null;
+        }
+    }, []);
+
+    const handleThirdOption = useCallback(() => {
+        setModalState(prev => ({ ...prev, isOpen: false }));
+        if (resolveRef.current) {
+            resolveRef.current('thirdOption');
             resolveRef.current = null;
         }
     }, []);
@@ -66,8 +76,11 @@ export const ConfirmProvider = ({ children }) => {
                 type={modalState.type}
                 confirmText={modalState.confirmText}
                 cancelText={modalState.cancelText}
+                thirdOption={modalState.thirdOption}
+                thirdOptionText={modalState.thirdOptionText}
                 onConfirm={handleConfirm}
                 onCancel={handleCancel}
+                onThirdOption={handleThirdOption}
             />
         </ConfirmContext.Provider>
     );

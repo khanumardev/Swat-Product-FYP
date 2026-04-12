@@ -31,7 +31,7 @@ const ProductDetails = ({
   onProductSelectForSetup,
   onBack
 }) => {
-  const { addToCart, addingProductId, lineForProductId, items: cartItems } = useCart();
+  const { addToCart, addingProductId, lineForProductId, items: cartItems, removeFromCart } = useCart();
   const { products, getProductById } = useProducts();
   const { showToast } = useToast();
   const { confirm } = useConfirm();
@@ -39,13 +39,13 @@ const ProductDetails = ({
   const [qty, setQty] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState([]);
 
-  // Comments state
+
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState('');
   const [loadingComments, setLoadingComments] = useState(false);
   const [submittingComment, setSubmittingComment] = useState(false);
 
-  // Ratings state
+
   const [ratingStats, setRatingStats] = useState({
     thumbs_up: 0,
     thumbs_down: 0,
@@ -55,7 +55,7 @@ const ProductDetails = ({
   const [userVote, setUserVote] = useState(null);
   const [loadingRating, setLoadingRating] = useState(false);
 
-  // Auth state
+
   const [authToken, setAuthToken] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
 
@@ -73,29 +73,45 @@ const ProductDetails = ({
       const related = selectedProduct.completeSetupItems || [];
       setRelatedProducts(related.slice(0, 4));
 
-      // Load comments
+
       loadComments(selectedProduct.id);
-      // Load rating stats
+
       loadRatingStats(selectedProduct.id);
-      // Load user vote if authenticated
+
+
       const token = getAuthToken();
       setAuthToken(token);
       if (token) {
         loadUserVote(selectedProduct.id, token);
-        // Get current user from localStorage
-        const userStr = localStorage.getItem('user');
-        if (userStr) {
-          try {
-            setCurrentUser(JSON.parse(userStr));
-          } catch (e) {
-            console.error('Failed to parse user', e);
+
+
+        const loadUser = async () => {
+          const userStr = localStorage.getItem('user');
+          if (userStr) {
+            try {
+              setCurrentUser(JSON.parse(userStr));
+            } catch (e) {
+              console.error('Failed to parse user', e);
+            }
+          } else {
+            try {
+              const userResponse = await fetch(`${API_BASE_URL}/auth/me`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+              });
+              if (userResponse.ok) {
+                const userData = await userResponse.json();
+                setCurrentUser(userData.user);
+                localStorage.setItem('user', JSON.stringify(userData.user));
+              }
+            } catch (err) {
+              console.error('Failed to fetch user:', err);
+            }
           }
-        }
+        };
+        loadUser();
       }
     }
   }, [selectedProduct]);
-
-  // Load comments for product
   const loadComments = async (productId) => {
     try {
       setLoadingComments(true);
@@ -111,7 +127,7 @@ const ProductDetails = ({
     }
   };
 
-  // Load rating stats
+
   const loadRatingStats = async (productId) => {
     try {
       setLoadingRating(true);
@@ -127,7 +143,7 @@ const ProductDetails = ({
     }
   };
 
-  // Load user's vote if authenticated
+
   const loadUserVote = async (productId, token) => {
     try {
       const response = await fetch(`${API_BASE_URL}/ratings/product/${productId}/user`, {
@@ -142,7 +158,7 @@ const ProductDetails = ({
     }
   };
 
-  // Submit comment
+
   const handleSubmitComment = async () => {
     if (!authToken) {
       showToast({ type: 'warning', message: 'Please log in to comment.' });
@@ -180,9 +196,15 @@ const ProductDetails = ({
     }
   };
 
-  // Delete comment
+
   const handleDeleteComment = async (commentId) => {
-    if (!authToken) return;
+    if (!authToken) {
+      showToast({ type: 'warning', message: 'Please log in to delete comments.' });
+      return;
+    }
+
+    console.log('Deleting comment:', commentId);
+    console.log('Current user:', currentUser);
 
     try {
       const response = await fetch(`${API_BASE_URL}/comments/${commentId}`, {
@@ -194,19 +216,45 @@ const ProductDetails = ({
         showToast({ type: 'success', message: 'Comment deleted!' });
         await loadComments(selectedProduct.id);
       } else {
-        showToast({ type: 'error', message: 'Failed to delete comment.' });
+        const error = await response.json();
+        showToast({ type: 'error', message: error.error || 'Failed to delete comment.' });
       }
     } catch (err) {
       showToast({ type: 'error', message: 'Error deleting comment.' });
     }
   };
 
-  // Submit or update rating vote
   const handleVote = async (voteValue) => {
     if (!authToken) {
       showToast({ type: 'warning', message: 'Please log in to vote.' });
       return;
     }
+
+
+    if (userVote === voteValue) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/ratings/product/${selectedProduct.id}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setRatingStats(data.stats);
+          setUserVote(null);
+          showToast({ type: 'success', message: 'Vote removed!' });
+        } else {
+          const error = await response.json();
+          showToast({ type: 'error', message: error.error || 'Failed to remove vote.' });
+        }
+      } catch (err) {
+        showToast({ type: 'error', message: 'Error removing vote.' });
+      }
+      return;
+    }
+
 
     try {
       const response = await fetch(`${API_BASE_URL}/ratings/product/${selectedProduct.id}`, {
@@ -235,14 +283,89 @@ const ProductDetails = ({
   const cartLine = selectedProduct ? lineForProductId(selectedProduct.id) : null;
   const isInCart = !!cartLine;
 
-  // Check if product is in cart
+
   const isProductInCart = cartItems.some(item => item.product_id === selectedProduct?.id);
 
   const handleWishlistClick = async () => {
     if (!selectedProduct) return;
 
+    const isInCart = cartItems.some(item => item.product_id === selectedProduct.id);
+    const isWishlisted = isInWishlist(selectedProduct.id);
+
+
+    if (isInCart && !isWishlisted) {
+      const action = await confirm({
+        title: 'Product Already in Cart',
+        message: `${selectedProduct.name} is already in your cart. What would you like to do?`,
+        confirmText: 'Move to Wishlist',
+        cancelText: 'Cancel',
+        thirdOption: true,
+        thirdOptionText: 'Add to Both',
+        type: 'cart-wishlist'
+      });
+
+      if (action === 'confirm') {
+
+        try {
+          const cartItem = cartItems.find(item => item.product_id === selectedProduct.id);
+          if (cartItem) {
+            await removeFromCart(cartItem.id);
+          }
+          await addToWishlistApi(selectedProduct.id);
+          showToast({ type: 'success', message: 'Product moved to wishlist!' });
+        } catch (error) {
+          showToast({ type: 'error', message: error?.message || 'Could not move to wishlist' });
+        }
+      } else if (action === 'thirdOption') {
+
+        try {
+          await addToWishlistApi(selectedProduct.id);
+          showToast({ type: 'success', message: 'Product added to wishlist (kept in cart)!' });
+        } catch (error) {
+          showToast({ type: 'error', message: error?.message || 'Could not add to wishlist' });
+        }
+      }
+      return;
+    }
+
+
+    if (isInCart && isWishlisted) {
+      const action = await confirm({
+        title: 'Product in Cart & Wishlist',
+        message: `${selectedProduct.name} is already in your cart and wishlist. What would you like to do?`,
+        confirmText: 'Remove from Cart',
+        cancelText: 'Remove from Wishlist',
+        thirdOption: true,
+        thirdOptionText: 'Keep Both',
+        type: 'warning'
+      });
+
+      if (action === 'confirm') {
+
+        try {
+          const cartItem = cartItems.find(item => item.product_id === selectedProduct.id);
+          if (cartItem) {
+            await removeFromCart(cartItem.id);
+          }
+          showToast({ type: 'success', message: 'Product removed from cart!' });
+        } catch (error) {
+          showToast({ type: 'error', message: error?.message || 'Could not remove from cart' });
+        }
+      } else if (action === 'cancel') {
+
+        try {
+          await removeFromWishlistApi(selectedProduct.id);
+          showToast({ type: 'success', message: 'Product removed from wishlist!' });
+        } catch (error) {
+          showToast({ type: 'error', message: error?.message || 'Could not remove from wishlist' });
+        }
+      }
+      return;
+    }
+
+
     try {
-      if (isInWishlist(selectedProduct.id)) {
+      if (isWishlisted) {
         await removeFromWishlistApi(selectedProduct.id);
         showToast({ type: 'success', message: 'Removed from wishlist' });
       } else {
@@ -251,51 +374,6 @@ const ProductDetails = ({
       }
     } catch (error) {
       showToast({ type: 'error', message: error?.message || 'Could not update wishlist' });
-    }
-  };
-
-  const handleAddToCart = async () => {
-    if (!selectedProduct) return;
-    if (selectedProduct.stock === 0) {
-      showToast({ type: 'warning', message: `${selectedProduct.name} is out of stock!` });
-      return;
-    }
-    if (qty > selectedProduct.stock) {
-      showToast({ type: 'warning', message: `Only ${selectedProduct.stock} items available in stock!` });
-      return;
-    }
-
-    // Check if product is in wishlist
-    const inWishlist = isInWishlist(selectedProduct.id);
-
-    if (inWishlist) {
-      const moveToCart = await confirm({
-        title: 'Product in Wishlist',
-        message: `${selectedProduct.name} is already in your wishlist. Do you want to move it to cart?`,
-        confirmText: 'Yes, Move to Cart',
-        cancelText: 'No, Keep in Wishlist',
-        type: 'warning'
-      });
-
-      if (moveToCart) {
-        try {
-          await addToCart(selectedProduct.id, qty);
-          await removeFromWishlistApi(selectedProduct.id);
-          showToast({ type: 'success', message: 'Product moved to cart!' });
-        } catch (e) {
-          showToast({ type: 'error', message: e?.message || 'Could not move to cart.' });
-        }
-      } else {
-        showToast({ type: 'info', message: 'Product kept in wishlist' });
-      }
-    } else {
-      // Normal add to cart (not in wishlist)
-      try {
-        await addToCart(selectedProduct.id, qty);
-        showToast({ type: 'success', message: 'Product added to cart!' });
-      } catch (e) {
-        showToast({ type: 'error', message: e?.message || 'Could not add to cart.' });
-      }
     }
   };
 
@@ -558,7 +636,7 @@ const ProductDetails = ({
         </RevealSection>
       )}
 
-      {/* Product Rating Section */}
+      { }
       <RevealSection>
         <section className="py-16 bg-gray-800/30">
           <div className="container mx-auto px-4">
@@ -630,7 +708,7 @@ const ProductDetails = ({
         </section>
       </RevealSection>
 
-      {/* Comments Section */}
+      { }
       <RevealSection>
         <section className="py-16">
           <div className="container mx-auto px-4">
@@ -641,7 +719,7 @@ const ProductDetails = ({
                 </span>
               </h2>
 
-              {/* Comment Input */}
+              { }
               {authToken && (
                 <div className="bg-gray-800/50 rounded-2xl p-6 border border-gray-700/50 mb-8">
                   <h3 className="text-lg font-semibold text-white mb-4">Share Your Thoughts</h3>
@@ -676,7 +754,7 @@ const ProductDetails = ({
                 </div>
               )}
 
-              {/* Comments List */}
+              { }
               {loadingComments ? (
                 <div className="text-center py-8 text-gray-400">Loading reviews...</div>
               ) : comments.length === 0 ? (
@@ -697,15 +775,15 @@ const ProductDetails = ({
                             {new Date(comment.created_at).toLocaleDateString()} {new Date(comment.created_at).toLocaleTimeString()}
                           </p>
                         </div>
-                        {authToken && (currentUser?.id === comment.user_id || currentUser?.is_admin) && (
-                          <button
-                            onClick={() => handleDeleteComment(comment.id)}
-                            className="text-red-400 hover:text-red-300 transition-colors p-2"
-                            title="Delete review"
-                          >
-                            <FaTrash />
-                          </button>
-                        )}
+                       {authToken && (currentUser?.id === comment.user_id || currentUser?.is_admin) && (
+  <button
+    onClick={() => handleDeleteComment(comment.id)}
+    className="text-red-400 hover:text-red-300 transition-colors p-2"
+    title="Delete review"
+  >
+    <FaTrash />
+  </button>
+)}
                       </div>
                       <p className="text-gray-300 text-sm leading-relaxed">{comment.content}</p>
                     </div>

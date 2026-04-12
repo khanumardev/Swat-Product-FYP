@@ -65,7 +65,7 @@ const Cart = ({
 
   const changeQty = async (line, delta) => {
     const next = line.quantity + delta;
-    
+
     if (next < 1) {
       const userConfirmed = await confirm({
         title: 'Remove Item',
@@ -86,13 +86,13 @@ const Cart = ({
       }
       return;
     }
-    
+
     const product = productOf(line);
     if (product && next > product.stock) {
       showToast({ type: 'warning', message: `Only ${product.stock} items available in stock!` });
       return;
     }
-    
+
     setPendingLineId(line.id);
     try {
       await updateQuantity(line.id, next);

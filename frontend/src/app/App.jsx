@@ -216,8 +216,8 @@ const App = () => {
           onNavigateToCart={navigateToCart}
           onNavigateToAbout={navigateToAbout}
           onLogout={handleLogout}
-          wishlistCount={wishlistCount} 
-          cartCount={totalItemCount} 
+          wishlistCount={wishlistCount}
+          cartCount={totalItemCount}
         />
       );
     case 'history':
@@ -229,7 +229,7 @@ const App = () => {
           onNavigateToCart={navigateToCart}
           onNavigateToAbout={navigateToAbout}
           onLogout={handleLogout}
-          wishlistCount={wishlistCount}  
+          wishlistCount={wishlistCount}
           cartCount={totalItemCount}
         />
       );
@@ -283,7 +283,7 @@ const App = () => {
           onNavigateToAbout={navigateToAbout}
           onNavigateToCart={navigateToCart}
           onLogout={handleLogout}
-           wishlistCount={wishlistCount}
+          wishlistCount={wishlistCount}
         />
       );
     case 'about':
@@ -296,7 +296,7 @@ const App = () => {
           onNavigateToCart={navigateToCart}
           onLogout={handleLogout}
           wishlistCount={wishlistCount}
-          cartCount={totalItemCount} 
+          cartCount={totalItemCount}
         />
       );
     case 'admin':
