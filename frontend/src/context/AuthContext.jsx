@@ -50,16 +50,16 @@ export function AuthProvider({ children }) {
   }, [loadMe]);
 
 
-  const login = useCallback(async (identifier, password) => {
-    const data = await fetchApi("auth/login", {
-      method: "POST",
-      body: { identifier, password },
-    });
-    setAuthToken(data?.token);
-    Storage.setAuthenticated(true);
-    await loadMe();
-    return data;
-  }, [loadMe]);
+  const login = useCallback(async (identifier, password, rememberMe = false) => {
+  const data = await fetchApi("auth/login", {
+    method: "POST",
+    body: { identifier, password, remember_me: rememberMe },
+  });
+  setAuthToken(data?.token);
+  Storage.setAuthenticated(true);
+  await loadMe();
+  return data;
+}, [loadMe]);
 
   const googleLogin = useCallback(async (credential) => {
     const data = await fetchApi("auth/google-login", {

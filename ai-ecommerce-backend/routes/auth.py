@@ -46,7 +46,8 @@ def login():
 
     identifier = (data.get("identifier") or data.get("email") or "").strip().lower()
     password = (data.get("password") or "").strip()
-
+    remember_me = data.get("remember_me", False)
+    print(f"🔐 Login - remember_me received: {remember_me}")
     if not identifier or not password:
         return jsonify({"error": "Email/Username and password are required."}), 400
 
@@ -61,7 +62,8 @@ def login():
     if not verify_password(password, user.password):
         return jsonify({"error": "Invalid credentials."}), 401
 
-    token = create_jwt_token(user.id, user.email)
+    token = create_jwt_token(user.id, user.email, remember_me)
+    print(f"🕐 Token created with remember_me={remember_me}")
 
     return jsonify({
         "token": token,

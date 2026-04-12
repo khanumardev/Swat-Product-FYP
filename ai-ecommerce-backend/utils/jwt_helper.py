@@ -5,9 +5,12 @@ from flask import request, jsonify, current_app
 from models.user import User
 
 
-def create_jwt_token(user_id: int, email: str) -> str:
-
-    expiry_hours = current_app.config.get("JWT_EXPIRY_HOURS", 24)
+def create_jwt_token(user_id: int, email: str, remember_me: bool = False) -> str:
+    if remember_me:
+        expiry_hours = current_app.config.get("JWT_REMEMBER_ME_HOURS", 720)
+    else:
+        expiry_hours = current_app.config.get("JWT_EXPIRY_HOURS", 24)
+    
     payload = {
         "user_id": user_id,
         "email": email,
