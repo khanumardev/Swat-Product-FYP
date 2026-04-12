@@ -4,8 +4,6 @@ from dotenv import load_dotenv
 load_dotenv()  
 
 class Config:
-    """Base configuration. Values are read from environment variables."""
-
     
     SECRET_KEY = os.getenv("SECRET_KEY", "change-me-in-production")
     DEBUG = False
@@ -24,6 +22,10 @@ class Config:
 
     
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+
+   
+    JWT_EXPIRY_HOURS = 24
+    JWT_REMEMBER_ME_HOURS = 720
 
 
 class DevelopmentConfig(Config):

@@ -106,7 +106,7 @@ const Login = ({ onNavigateToSignup, onLoginSuccess, onNavigateToForgotPassword 
       }
     } else {
       try {
-        await login(formData.email, formData.password);
+        await login(formData.email, formData.password, rememberMe);
         if (onLoginSuccess) {
           onLoginSuccess(false);
         }
