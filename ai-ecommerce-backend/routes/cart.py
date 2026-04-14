@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from sqlalchemy.exc import SQLAlchemyError
-
+from services.interaction_service import track_interaction, remove_interaction
 from extensions import db
 from models.cart import Cart
 from models.product import Product

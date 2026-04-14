@@ -14,6 +14,8 @@ import RevealSection from '../components/ui/RevealSection';
 // import { Storage } from '../utils/storage';
 import { CATEGORIES, USE_CASES } from '../data';
 import { useProducts } from '../context/ProductContext';
+import { useCart } from '../context/CartContext';
+import { useToast } from '../context/ToastContext';
 
 const Home = ({
   onLogout,
@@ -27,16 +29,16 @@ const Home = ({
   wishlistCount
 }) => {
   const { products, featuredProducts, isLoading, error, fetchProducts } = useProducts();
+  const { addToCart } = useCart();
+  const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
   const [activeUseCase, setActiveUseCase] = useState(null);
   const [selectedCarouselCategory, setSelectedCarouselCategory] = useState(null);
   const [isMounted, setIsMounted] = useState(false);
 
-
   const categories = CATEGORIES;
   const useCases = USE_CASES;
-
 
   useEffect(() => {
     const categoryFilter = selectedCarouselCategory || activeCategory;
@@ -46,7 +48,6 @@ const Home = ({
       : undefined;
     fetchProducts({ category: cat, purpose: purposeLabel });
   }, [activeCategory, selectedCarouselCategory, activeUseCase, fetchProducts, useCases]);
-
 
   useEffect(() => {
     setIsMounted(true);
@@ -78,6 +79,14 @@ const Home = ({
     }
   };
 
+  const handleAddToCart = async (product) => {
+    try {
+      await addToCart(product.id, 1);
+      showToast({ type: 'success', message: `${product.name} added to cart!` });
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not add to cart' });
+    }
+  };
 
   const getFilteredProducts = () => {
     return products.filter(product => {
@@ -103,7 +112,6 @@ const Home = ({
         <div className="absolute top-3/4 left-1/2 w-64 h-64 bg-gradient-to-r from-green-500/5 to-cyan-500/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
       </div>
 
-
       <Header
         cartCount={cartCount}
         wishlistCount={wishlistCount}
@@ -115,13 +123,11 @@ const Home = ({
         onAboutOpen={onNavigateToAbout}
       />
 
-
       <RevealSection className="stagger-1">
         <section>
           <Hero />
         </section>
       </RevealSection>
-
 
       <RevealSection className="stagger-2">
         <section>
@@ -129,16 +135,15 @@ const Home = ({
         </section>
       </RevealSection>
 
-
+      {/* AI Recommendations Section - Now fetches from AI API */}
       <RevealSection className="bg-gray-800/20 stagger-3">
         <section>
           <AIRecommendations
-            products={(products || []).filter(p => p.rating >= 4).sort(() => 0.5 - Math.random()).slice(0, 4)}
+            onAddToCart={handleAddToCart}
             onProductSelectForSetup={onNavigateToProductDetails}
           />
         </section>
       </RevealSection>
-
 
       <RevealSection className="py-16 stagger-4">
         <section>
@@ -160,7 +165,6 @@ const Home = ({
         </section>
       </RevealSection>
 
-
       <RevealSection className="stagger-5">
         <section>
           <UseCaseBar
@@ -170,7 +174,6 @@ const Home = ({
           />
         </section>
       </RevealSection>
-
 
       <RevealSection className="py-16 stagger-6">
         <section id="our-products">
@@ -198,7 +201,6 @@ const Home = ({
         </section>
       </RevealSection>
 
-
       <RevealSection className="py-16 bg-gradient-to-b from-gray-800/50 to-gray-900/50 stagger-7">
         <section>
           <div className="container mx-auto px-4">
@@ -218,7 +220,6 @@ const Home = ({
         </section>
       </RevealSection>
 
-
       <RevealSection className="py-16 stagger-8">
         <section>
           <div className="container mx-auto px-4">
@@ -227,16 +228,13 @@ const Home = ({
         </section>
       </RevealSection>
 
-
       <RevealSection className="stagger-9">
         <section>
           <Footer />
         </section>
       </RevealSection>
 
-
       <Chatbot />
-
 
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
