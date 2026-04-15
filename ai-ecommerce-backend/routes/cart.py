@@ -1,6 +1,5 @@
 from flask import Blueprint, request, jsonify
 from sqlalchemy.exc import SQLAlchemyError
-
 from extensions import db
 from models.cart import Cart
 from models.product import Product

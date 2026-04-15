@@ -2,7 +2,7 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_migrate import Migrate
 from flask_mail import Mail
-
+from routes.ai import ai_bp
 from config.db import DevelopmentConfig
 from extensions import db
 from routes.auth import auth_bp
@@ -59,6 +59,7 @@ def create_app(config_class=DevelopmentConfig):
     app.register_blueprint(admin_bp)
     app.register_blueprint(comments_bp)
     app.register_blueprint(ratings_bp)
+    app.register_blueprint(ai_bp)
     @app.route("/api/health", methods=["GET"])
     def health():
         return jsonify({"status": "ok", "message": "Swat Products API is running."}), 200
@@ -79,6 +80,13 @@ def create_app(config_class=DevelopmentConfig):
 
 
 app = create_app()
+with app.app_context():
+    from services.ai_service import load_ai_models
+    success = load_ai_models()
+    if success:
+        print("✅ AI Recommendation System loaded successfully!")
+    else:
+        print("⚠️ AI Recommendation System failed to load")
 
 if __name__ == "__main__":
     with app.app_context():

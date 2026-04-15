@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
+import threading
 
 from extensions import db
 from models.product import Product
@@ -19,6 +20,25 @@ def _parse_bool(val):
         return bool(val)
     s = str(val).strip().lower()
     return s in {"1", "true", "yes", "y", "on"}
+
+
+def trigger_ai_retraining():
+    """Run AI retraining in background thread"""
+    def retrain():
+        try:
+            from services.ai_service import retrain_ai_models
+            from app import app
+            with app.app_context():
+                result = retrain_ai_models()
+                if result:
+                    print(f"✅ AI model auto-retrained with {result} products")
+                else:
+                    print("⚠️ AI model auto-retraining failed")
+        except Exception as e:
+            print(f"❌ AI retraining error: {str(e)}")
+    
+    thread = threading.Thread(target=retrain)
+    thread.start()
 
 
 @products_bp.route("/", methods=["GET"])
@@ -100,6 +120,10 @@ def create_product(current_user_id):
     try:
         db.session.add(product)
         db.session.commit()
+        
+        # Trigger AI retraining in background
+        trigger_ai_retraining()
+        
     except SQLAlchemyError:
         db.session.rollback()
         return jsonify({"error": "Could not create product. Please try again."}), 500
@@ -170,6 +194,10 @@ def update_product(product_id, current_user_id):
 
     try:
         db.session.commit()
+        
+        # Trigger AI retraining in background
+        trigger_ai_retraining()
+        
     except SQLAlchemyError:
         db.session.rollback()
         return jsonify({"error": "Could not update product. Please try again."}), 500
@@ -208,6 +236,9 @@ def delete_product(product_id, current_user_id):
         
         db.session.delete(product)
         db.session.commit()
+        
+        # Trigger AI retraining in background
+        trigger_ai_retraining()
         
     except Exception as e:
         db.session.rollback()

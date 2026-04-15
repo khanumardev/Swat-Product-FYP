@@ -279,7 +279,26 @@ const ProductDetails = ({
       showToast({ type: 'error', message: 'Error submitting vote.' });
     }
   };
-
+const handleAddToCart = async () => {
+  if (!selectedProduct) return;
+  
+  if (selectedProduct.stock === 0) {
+    showToast({ type: 'error', message: 'Product is out of stock!' });
+    return;
+  }
+  
+  if (qty > selectedProduct.stock) {
+    showToast({ type: 'error', message: `Only ${selectedProduct.stock} items available!` });
+    return;
+  }
+  
+  try {
+    await addToCart(selectedProduct.id, qty);
+    showToast({ type: 'success', message: `${selectedProduct.name} added to cart!` });
+  } catch (error) {
+    showToast({ type: 'error', message: error?.message || 'Failed to add to cart' });
+  }
+};
   const cartLine = selectedProduct ? lineForProductId(selectedProduct.id) : null;
   const isInCart = !!cartLine;
 

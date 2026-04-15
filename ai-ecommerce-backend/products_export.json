@@ -1,0 +1,102 @@
+[
+    {
+        "id": 2,
+        "name": "Traditional Swat Shawl - Premium",
+        "category": "Clothing",
+        "description": "Handmade premium shawl from Swat valley, 100% pure wool",
+        "purpose": "Office Work, Student",
+        "price": 3200.0,
+        "stock": 35,
+        "combined_text": "Traditional Swat Shawl - Premium Clothing Handmade premium shawl from Swat valley, 100% pure wool Office Work, Student"
+    },
+    {
+        "id": 4,
+        "name": "Traditional Embroidered Clutch",
+        "category": "Accessories",
+        "description": "Hand-embroidered clutch bag with mirror work and traditional motifs",
+        "purpose": "Office Work, Student",
+        "price": 1800.0,
+        "stock": 55,
+        "combined_text": "Traditional Embroidered Clutch Accessories Hand-embroidered clutch bag with mirror work and traditional motifs Office Work, Student"
+    },
+    {
+        "id": 5,
+        "name": "Swat Stone Necklace Set",
+        "category": "Jewelry",
+        "description": "Handcrafted necklace with local Swat gemstones, includes earrings",
+        "purpose": "Office Work",
+        "price": 2800.0,
+        "stock": 15,
+        "combined_text": "Swat Stone Necklace Set Jewelry Handcrafted necklace with local Swat gemstones, includes earrings Office Work"
+    },
+    {
+        "id": 9,
+        "name": "Ergonomic Office Chair",
+        "category": "Furniture",
+        "description": "Ergonomic chair with lumbar support, ideal for long coding sessions",
+        "purpose": "Programmer, Office Work",
+        "price": 15000.0,
+        "stock": 3,
+        "combined_text": "Ergonomic Office Chair Furniture Ergonomic chair with lumbar support, ideal for long coding sessions Programmer, Office Work"
+    },
+    {
+        "id": 10,
+        "name": "Samsung S27 Ultra",
+        "category": "electronics",
+        "description": "Samsung Mobile",
+        "purpose": "",
+        "price": 2000.0,
+        "stock": 0,
+        "combined_text": "Samsung S27 Ultra electronics Samsung Mobile None"
+    },
+    {
+        "id": 11,
+        "name": "Table",
+        "category": "accessories",
+        "description": "A beautiful table",
+        "purpose": "office",
+        "price": 1500.0,
+        "stock": 0,
+        "combined_text": "Table accessories A beautiful table office"
+    },
+    {
+        "id": 12,
+        "name": "Iphone 17",
+        "category": "electronics",
+        "description": "An iphone",
+        "purpose": "gaming, student",
+        "price": 13000.0,
+        "stock": 6,
+        "combined_text": "Iphone 17 electronics An iphone gaming, student"
+    },
+    {
+        "id": 13,
+        "name": "PC",
+        "category": "electronics",
+        "description": "A PC",
+        "purpose": "gaming, student, videoEditing",
+        "price": 20000.0,
+        "stock": 0,
+        "combined_text": "PC electronics A PC gaming, student, videoEditing"
+    },
+    {
+        "id": 15,
+        "name": "watch",
+        "category": "electronics",
+        "description": "A beautiful watch.",
+        "purpose": "office",
+        "price": 1200.0,
+        "stock": 12,
+        "combined_text": "watch electronics A beautiful watch. office"
+    },
+    {
+        "id": 16,
+        "name": "basket",
+        "category": "home",
+        "description": "A basket.",
+        "purpose": "traveling, office",
+        "price": 1200.0,
+        "stock": 2,
+        "combined_text": "basket home A basket. traveling, office"
+    }
+]

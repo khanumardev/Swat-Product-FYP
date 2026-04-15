@@ -1,10 +1,65 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { FaRobot, FaMagic, FaStar, FaEye, FaPlus } from 'react-icons/fa';
 import ProductCard from '../products/ProductCard';
+import { getAuthToken } from '../../../utils/api';
+import { useToast } from '../../../context/ToastContext';
 
 const AIRecommendations = ({ products = [], onAddToCart, onProductSelectForSetup }) => {
+  const [aiRecommendations, setAiRecommendations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const { showToast } = useToast();
 
-  const recommendedProducts = (products || []).slice(0, 4);
+  useEffect(() => {
+    fetchAIRecommendations();
+  }, []);
+
+  const fetchAIRecommendations = async () => {
+    setLoading(true);
+    const token = getAuthToken();
+    
+    // Use personalized recommendations if logged in, else cold-start
+    const url = token 
+      ? 'http://127.0.0.1:5000/api/ai/recommendations/personalized?limit=4'
+      : 'http://127.0.0.1:5000/api/ai/recommendations/cold-start?limit=4';
+    
+    const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+
+    try {
+      const response = await fetch(url, { headers });
+      const data = await response.json();
+      
+      if (response.ok) {
+        setAiRecommendations(data.recommendations || []);
+      } else {
+        // Fallback to regular products if AI fails
+        setAiRecommendations((products || []).slice(0, 4));
+      }
+    } catch (error) {
+      console.error('AI recommendations error:', error);
+      // Fallback to regular products
+      setAiRecommendations((products || []).slice(0, 4));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRefresh = () => {
+    fetchAIRecommendations();
+    showToast({ type: 'success', message: 'AI recommendations refreshed!' });
+  };
+
+  const recommendedProducts = aiRecommendations.length > 0 ? aiRecommendations : (products || []).slice(0, 4);
+
+  if (loading) {
+    return (
+      <section className="py-16">
+        <div className="container mx-auto px-4 text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-500 mx-auto mb-4"></div>
+          <p className="text-gray-400">AI is finding your perfect matches...</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="py-16 relative overflow-hidden">
@@ -42,7 +97,6 @@ const AIRecommendations = ({ products = [], onAddToCart, onProductSelectForSetup
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {recommendedProducts.map((product, index) => (
             <div key={product.id} className="relative group">
-              { }
               <div className="absolute -inset-0.5 bg-gradient-to-r from-cyan-500/20 to-purple-500/20 rounded-2xl blur opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
 
               <ProductCard
@@ -51,11 +105,12 @@ const AIRecommendations = ({ products = [], onAddToCart, onProductSelectForSetup
                 onProductSelectForSetup={onProductSelectForSetup}
               />
 
-
               <div className="absolute top-4 left-4 pointer-events-none">
                 <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full border border-cyan-500/30">
                   <span className="flex h-1.5 w-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
-                  <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-tighter">AI Match {92 + index}%</span>
+                  <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-tighter">
+                    {aiRecommendations.length > 0 ? `AI Match ${92 + index}%` : 'Recommended'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -64,7 +119,10 @@ const AIRecommendations = ({ products = [], onAddToCart, onProductSelectForSetup
 
 
         <div className="mt-12 flex justify-center">
-          <button className="group relative px-8 py-3 rounded-xl overflow-hidden font-medium text-white transition-all hover:scale-105 active:scale-95 shadow-[0_0_20px_rgba(34,211,238,0.15)] hover:shadow-[0_0_30px_rgba(34,211,238,0.3)]">
+          <button 
+            onClick={handleRefresh}
+            className="group relative px-8 py-3 rounded-xl overflow-hidden font-medium text-white transition-all hover:scale-105 active:scale-95 shadow-[0_0_20px_rgba(34,211,238,0.15)] hover:shadow-[0_0_30px_rgba(34,211,238,0.3)]"
+          >
             <div className="absolute inset-0 bg-gradient-to-r from-cyan-600 to-blue-600"></div>
             <div className="absolute inset-0 bg-gradient-to-r from-purple-600 to-pink-600 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
             <span className="relative z-10 flex items-center gap-2">
