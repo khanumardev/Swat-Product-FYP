@@ -57,15 +57,19 @@ def cold_start():
 @ai_bp.route("/recommendations/personalized", methods=["GET"])
 @login_required
 def personalized_recommendations(current_user_id):
-    """Personalized recommendations based on user history"""
+    """Personalized recommendations based on user behavior (purchases, cart, wishlist, ratings)"""
     limit = request.args.get("limit", 6, type=int)
     
-    results = cold_start_recommendations(top_k=limit)
+    # Import the personalized recommendation function
+    from services.ai_service import get_personalized_recommendations
+    
+    results = get_personalized_recommendations(current_user_id, top_k=limit)
     
     return jsonify({
         "user_id": current_user_id,
         "recommendations": results,
-        "count": len(results)
+        "count": len(results),
+        "type": "personalized"
     }), 200
 
 
