@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { FaRobot, FaTimes, FaPaperPlane, FaArrowUp } from 'react-icons/fa';
+import ReactMarkdown from 'react-markdown';
+import { API_BASE_URL, getAuthToken } from '../../../utils/api';
 
 const Chatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -8,29 +10,74 @@ const Chatbot = () => {
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
+  const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
 
-  const sendMessage = () => {
+  // Fetch suggestions when chatbot opens
+  useEffect(() => {
+    if (isOpen) {
+      fetchSuggestions();
+    }
+  }, [isOpen]);
+
+  const fetchSuggestions = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/chatbot/suggestions`);
+      if (response.ok) {
+        const data = await response.json();
+        setSuggestions(data.suggestions);
+      }
+    } catch (err) {
+      console.error('Failed to fetch suggestions:', err);
+    }
+  };
+
+  const sendMessage = async () => {
     if (!input.trim()) return;
 
-
-    setMessages(prev => [...prev, { text: input, isBot: false }]);
     const userInput = input;
+    setMessages(prev => [...prev, { text: userInput, isBot: false }]);
     setInput('');
     setIsTyping(true);
 
+    try {
+      const token = getAuthToken();
+      const response = await fetch(`${API_BASE_URL}/chatbot/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token && { 'Authorization': `Bearer ${token}` })
+        },
+        body: JSON.stringify({ 
+          query: userInput,
+          top_k: 3,
+          threshold: 0.3
+        })
+      });
 
-    setTimeout(() => {
-      const responses = [
-        "The best gaming phone that is currently available in this store is Samsung s25.",
-        "The best gaming phone that is currently available in this store is Realme GT6.",
-        "The best gaming phone that is currently available in this store is Iphone 17.",
-        "The best gaming phone that is currently available in this store is Poco F6.",
-        "The best gaming phone that is currently available in this store is IQOO 9 pro."
-      ];
-      const randomResponse = responses[Math.floor(Math.random() * responses.length)];
-      setMessages(prev => [...prev, { text: randomResponse, isBot: true }]);
+      if (response.ok) {
+        const data = await response.json();
+        setMessages(prev => [...prev, { text: data.response, isBot: true }]);
+      } else {
+        setMessages(prev => [...prev, { 
+          text: "I'm having trouble connecting right now. Please try again later.", 
+          isBot: true 
+        }]);
+      }
+    } catch (err) {
+      console.error('Chatbot error:', err);
+      setMessages(prev => [...prev, { 
+        text: "Sorry, I encountered an error. Please check your connection and try again.", 
+        isBot: true 
+      }]);
+    } finally {
       setIsTyping(false);
-    }, 1500);
+    }
+  };
+
+  const handleSuggestionClick = (suggestion) => {
+    setInput(suggestion);
   };
 
   const handleKeyPress = (e) => {
@@ -39,17 +86,16 @@ const Chatbot = () => {
     }
   };
 
-
+  // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    const messagesContainer = document.getElementById('chatbot-messages');
-    if (messagesContainer) {
-      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isTyping]);
 
   return (
     <>
-      { }
+      {/* Chatbot Toggle Button */}
       <button
         onClick={() => setIsOpen(true)}
         className="fixed bottom-8 right-8 z-50 bg-gradient-to-r from-orange-500 to-pink-500 text-white p-5 rounded-full shadow-2xl hover:shadow-3xl hover:scale-110 transition-all duration-300 animate-float group"
@@ -58,12 +104,12 @@ const Chatbot = () => {
         <div className="absolute -top-2 -right-2 w-4 h-4 bg-green-400 rounded-full animate-ping"></div>
       </button>
 
-
+      {/* Chatbot Modal */}
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="relative w-full max-w-4xl h-[80vh] bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl shadow-2xl border border-gray-700/50 overflow-hidden animate-scale-in">
-            { }
-            <div className="bg-gradient-to-r from-orange-500 to-pink-500 p-6 flex justify-between items-center">
+          <div className="relative w-full max-w-4xl h-[80vh] bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl shadow-2xl border border-gray-700/50 overflow-hidden animate-scale-in flex flex-col">
+            {/* Header - Fixed at top */}
+            <div className="bg-gradient-to-r from-orange-500 to-pink-500 p-6 flex justify-between items-center flex-shrink-0">
               <div className="flex items-center gap-3">
                 <div className="relative">
                   <FaRobot className="text-2xl text-white animate-rotate-3d" />
@@ -82,11 +128,10 @@ const Chatbot = () => {
               </button>
             </div>
 
-      
-            <div
-              id="chatbot-messages"
-              className="flex-1 overflow-y-auto p-6 space-y-6"
-              style={{ height: 'calc(100% - 180px)' }}
+            {/* Messages Container - Scrollable, with flex-grow */}
+            <div 
+              ref={messagesContainerRef}
+              className="flex-1 overflow-y-auto p-6 space-y-6 min-h-0"
             >
               {messages.map((msg, index) => (
                 <div
@@ -112,12 +157,36 @@ const Chatbot = () => {
                         </>
                       )}
                     </div>
-                    <p className="whitespace-pre-wrap">{msg.text}</p>
+                    {/* Use ReactMarkdown for bot messages, plain text for user messages */}
+                    {msg.isBot ? (
+                      <div className="prose prose-invert prose-sm max-w-none">
+                        <ReactMarkdown
+                          components={{
+                            strong: ({ node, ...props }) => (
+                              <strong className="font-bold text-orange-400" {...props} />
+                            ),
+                            p: ({ node, ...props }) => (
+                              <p className="mb-2 last:mb-0" {...props} />
+                            ),
+                            ul: ({ node, ...props }) => (
+                              <ul className="list-disc list-inside my-2 space-y-1" {...props} />
+                            ),
+                            li: ({ node, ...props }) => (
+                              <li className="text-gray-200" {...props} />
+                            ),
+                          }}
+                        >
+                          {msg.text}
+                        </ReactMarkdown>
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap">{msg.text}</p>
+                    )}
                   </div>
                 </div>
               ))}
 
-
+              {/* Typing Indicator */}
               {isTyping && (
                 <div className="flex justify-start animate-fade-in-up">
                   <div className="bg-gray-700/50 rounded-2xl px-5 py-3">
@@ -134,10 +203,30 @@ const Chatbot = () => {
                   </div>
                 </div>
               )}
+              
+              <div ref={messagesEndRef} />
             </div>
 
-            
-            <div className="border-t border-gray-700/50 p-6">
+            {/* Suggestions - Only show when there are few messages */}
+            {suggestions.length > 0 && messages.length <= 2 && (
+              <div className="px-6 pb-3 flex-shrink-0 border-t border-gray-700/30 pt-3">
+                <p className="text-gray-400 text-sm mb-2">Suggested questions:</p>
+                <div className="flex flex-wrap gap-2">
+                  {suggestions.slice(0, 4).map((suggestion, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => handleSuggestionClick(suggestion)}
+                      className="text-sm bg-gray-700/50 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-full transition-colors"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Input Area - Fixed at bottom */}
+            <div className="border-t border-gray-700/50 p-6 flex-shrink-0 bg-gradient-to-br from-gray-800 to-gray-900">
               <div className="flex gap-3">
                 <input
                   type="text"
@@ -157,12 +246,12 @@ const Chatbot = () => {
                 </button>
               </div>
               <p className="text-gray-400 text-sm mt-3 text-center">
-                Try asking: "What's the best gaming phone?" or "Recommend laptops under 50k"
+                Try asking: "What's the best gaming phone?" or "Show me products under Rs. 5000"
               </p>
             </div>
           </div>
 
-          
+          {/* Backdrop */}
           <div
             className="absolute inset-0 -z-10"
             onClick={() => setIsOpen(false)}
