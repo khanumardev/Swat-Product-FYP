@@ -2,9 +2,12 @@ import logging
 import pandas as pd
 import numpy as np
 from collections import defaultdict
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
+
+# ============ EXISTING FUNCTIONS (Keep these as they are) ============
 
 def get_chatbot_response(user_query, top_k=3, similarity_threshold=0.3):
     """
@@ -213,3 +216,238 @@ def get_chatbot_suggestions():
         "What accessories do you have?",
         "Recommend something for office work"
     ]
+
+
+# ============ NEW FUNCTIONS FOR SESSION MANAGEMENT ============
+
+def create_session(user_id, title="New Conversation"):
+    """
+    Create a new chat session for a user.
+    
+    Args:
+        user_id: The ID of the user
+        title: The title for the session (default: "New Conversation")
+    
+    Returns:
+        The ID of the created session, or None if failed
+    """
+    from extensions import db
+    from models.chat_session import ChatSession
+    
+    try:
+        session = ChatSession(
+            user_id=user_id,
+            title=title[:200]  # Limit title length to 200 characters
+        )
+        db.session.add(session)
+        db.session.commit()
+        logger.info(f"Created new chat session {session.id} for user {user_id}")
+        return session.id
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Failed to create session: {str(e)}")
+        return None
+
+
+def save_message(session_id, role, content):
+    """
+    Save a message to a session.
+    
+    Args:
+        session_id: The ID of the session
+        role: Either 'user' or 'bot'
+        content: The message content
+    
+    Returns:
+        The ID of the saved message, or None if failed
+    """
+    from extensions import db
+    from models.chat_message import ChatMessage
+    from models.chat_session import ChatSession
+    
+    try:
+        message = ChatMessage(
+            session_id=session_id,
+            role=role,
+            content=content
+        )
+        db.session.add(message)
+        
+        # Update session's updated_at timestamp
+        session = ChatSession.query.get(session_id)
+        if session:
+            session.updated_at = datetime.utcnow()
+        
+        db.session.commit()
+        logger.info(f"Saved {role} message to session {session_id}")
+        return message.id
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Failed to save message: {str(e)}")
+        return None
+
+
+def get_session_messages(session_id, user_id):
+    """
+    Get all messages for a session (with ownership check).
+    
+    Args:
+        session_id: The ID of the session
+        user_id: The ID of the user (for ownership verification)
+    
+    Returns:
+        List of message dictionaries, or None if session not found or access denied
+    """
+    from extensions import db
+    from models.chat_session import ChatSession
+    from models.chat_message import ChatMessage
+    
+    try:
+        # Verify session belongs to user
+        session = ChatSession.query.filter_by(id=session_id, user_id=user_id).first()
+        if not session:
+            logger.warning(f"Session {session_id} not found or access denied for user {user_id}")
+            return None
+        
+        # Get all messages in chronological order
+        messages = session.messages.order_by(ChatMessage.created_at.asc()).all()
+        return [msg.to_dict() for msg in messages]
+    except Exception as e:
+        logger.error(f"Failed to get messages: {str(e)}")
+        return None
+
+
+def get_user_sessions(user_id):
+    """
+    Get all sessions for a user, ordered by updated_at descending.
+    
+    Args:
+        user_id: The ID of the user
+    
+    Returns:
+        List of session dictionaries
+    """
+    from extensions import db
+    from models.chat_session import ChatSession
+    
+    try:
+        sessions = ChatSession.query.filter_by(user_id=user_id).order_by(
+            ChatSession.updated_at.desc()
+        ).all()
+        return [session.to_dict() for session in sessions]
+    except Exception as e:
+        logger.error(f"Failed to get user sessions: {str(e)}")
+        return []
+
+
+def update_session_title(session_id, first_message):
+    """
+    Update session title based on first message.
+    Only updates if the current title is still the default "New Conversation".
+    
+    Args:
+        session_id: The ID of the session
+        first_message: The first message content to use as title
+    
+    Returns:
+        True if updated, False otherwise
+    """
+    from extensions import db
+    from models.chat_session import ChatSession
+    
+    try:
+        session = ChatSession.query.get(session_id)
+        if session and session.title == "New Conversation":
+            # Use first 50 characters of the message as title
+            if len(first_message) > 47:
+                new_title = first_message[:47] + "..."
+            else:
+                new_title = first_message
+            session.title = new_title
+            db.session.commit()
+            logger.info(f"Updated session {session_id} title to: {new_title}")
+            return True
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Failed to update session title: {str(e)}")
+    return False
+
+
+def delete_session(session_id, user_id):
+    """
+    Delete a session (with ownership check).
+    
+    Args:
+        session_id: The ID of the session
+        user_id: The ID of the user (for ownership verification)
+    
+    Returns:
+        True if deleted, False otherwise
+    """
+    from extensions import db
+    from models.chat_session import ChatSession
+    
+    try:
+        session = ChatSession.query.filter_by(id=session_id, user_id=user_id).first()
+        if session:
+            db.session.delete(session)
+            db.session.commit()
+            logger.info(f"Deleted session {session_id} for user {user_id}")
+            return True
+        else:
+            logger.warning(f"Session {session_id} not found or access denied for user {user_id}")
+            return False
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Failed to delete session: {str(e)}")
+        return False
+
+
+def load_session_history(session_id, user_id):
+    """
+    Load full conversation history for a session in frontend-friendly format.
+    
+    Args:
+        session_id: The ID of the session
+        user_id: The ID of the user
+    
+    Returns:
+        List of message dictionaries with 'text' and 'isBot' keys, or None if failed
+    """
+    messages = get_session_messages(session_id, user_id)
+    if messages is None:
+        return None
+    
+    # Format messages for frontend
+    formatted_messages = []
+    for msg in messages:
+        formatted_messages.append({
+            "text": msg["content"],
+            "isBot": msg["role"] == "bot"
+        })
+    
+    return formatted_messages
+
+
+def get_session_by_id(session_id, user_id):
+    """
+    Get a single session by ID (with ownership check).
+    
+    Args:
+        session_id: The ID of the session
+        user_id: The ID of the user
+    
+    Returns:
+        Session dictionary or None
+    """
+    from extensions import db
+    from models.chat_session import ChatSession
+    
+    try:
+        session = ChatSession.query.filter_by(id=session_id, user_id=user_id).first()
+        if session:
+            return session.to_dict()
+        return None
+    except Exception as e:
+        logger.error(f"Failed to get session: {str(e)}")
+        return None
