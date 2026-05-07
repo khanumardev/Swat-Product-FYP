@@ -17,7 +17,7 @@ chatbot_bp = Blueprint("chatbot", __name__, url_prefix="/api/chatbot")
 @chatbot_bp.route("/chat", methods=["POST"])
 @login_required
 def chat(current_user_id):
-    """Send a message to the chatbot and get a response (with session support)"""
+    """Send a message to the chatbot and get a response (with session support and context awareness)"""
     data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Request body must be JSON."}), 400
@@ -32,15 +32,19 @@ def chat(current_user_id):
     
     # Create a new session if not provided
     if not session_id:
-        # Use first few words of query as title
         title = query[:50] + "..." if len(query) > 50 else query
         session_id = create_session(current_user_id, title)
     
     # Save user message
     save_message(session_id, "user", query)
     
-    # Get chatbot response
-    response_text = get_chatbot_response(query, top_k=top_k, similarity_threshold=threshold)
+    # Get chatbot response (pass session_id for context tracking)
+    response_text = get_chatbot_response(
+        query, 
+        top_k=top_k, 
+        similarity_threshold=threshold,
+        session_id=str(session_id)  # Pass session_id for context tracking
+    )
     
     # Save bot response
     save_message(session_id, "bot", response_text)
