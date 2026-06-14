@@ -8,6 +8,6 @@ id,name,category,description,purpose,price,stock,combined_text
 12,Iphone 17,electronics,An iphone,"gaming, student",13000.0,2,"Iphone 17 electronics An iphone gaming, student"
 13,PC,electronics,A PC,"gaming, student, videoEditing",20000.0,0,"PC electronics A PC gaming, student, videoEditing"
 15,watch,electronics,A beautiful watch.,office,1200.0,9,watch electronics A beautiful watch. office
-16,basket,home,A basket.,"traveling, office",1200.0,0,"basket home A basket. traveling, office"
+16,basket,home,A basket.,"traveling, office",1200.0,4,"basket home A basket. traveling, office"
 17,Wireless Headphones,electronics,Noise-cancelling wireless headphones with 30hr battery,"gaming, traveling, student",2300.0,3,"Wireless Headphones electronics Noise-cancelling wireless headphones with 30hr battery gaming, traveling, student"
 18,PTCL Router,electronics,"A PTCL Router with 5 GHz and good quality connection, and covers wide area.","office, programmer, gaming",2000.0,5,"PTCL Router electronics A PTCL Router with 5 GHz and good quality connection, and covers wide area. office, programmer, gaming"
