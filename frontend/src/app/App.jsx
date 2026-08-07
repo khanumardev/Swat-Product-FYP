@@ -13,10 +13,23 @@ import AboutUs from '../pages/AboutUs';
 import OrderHistory from '../pages/OrderHistory';
 import OrderDetails from '../pages/OrderDetails';
 import ForgotPassword from '../pages/ForgotPassword';
+import TermsOfService from '../pages/TermsOfService';
+import PrivacyPolicy from '../pages/PrivacyPolicy';
+import FAQ from '../pages/FAQ';
+import ShippingInfo from '../pages/ShippingInfo';
+import ReturnsExchanges from '../pages/ReturnsExchanges';
 import { Storage } from '../utils/storage';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { useWishlist } from '../context/WishlistContext';
+
+const STATIC_PAGES = [
+  'terms-of-service',
+  'privacy-policy',
+  'faq',
+  'shipping-info',
+  'returns-exchanges'
+];
 
 const App = () => {
   const { totalItemCount, addToCart: addToCartApi } = useCart();
@@ -29,6 +42,7 @@ const App = () => {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [previousProduct, setPreviousProduct] = useState(null);
   const [currentOrderId, setCurrentOrderId] = useState(null);
+  const [staticPageReturnTo, setStaticPageReturnTo] = useState('home');
 
   useEffect(() => {
 
@@ -59,6 +73,23 @@ const App = () => {
       window.history.replaceState(null, '', '/');
     }
   }, [currentPage, isLoading]);
+
+  useEffect(() => {
+    const handleAppNavigate = (event) => {
+      const page = event.detail;
+      if (!STATIC_PAGES.includes(page)) return;
+      setStaticPageReturnTo((prev) => {
+        if (isAuthenticated) return 'home';
+        if (STATIC_PAGES.includes(currentPage)) return prev;
+        return currentPage || prev;
+      });
+      setCurrentPage(page);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    };
+
+    window.addEventListener('app-navigate', handleAppNavigate);
+    return () => window.removeEventListener('app-navigate', handleAppNavigate);
+  }, [isAuthenticated, currentPage]);
 
 
   const navigateToHome = (scrollToProducts = false) => {
@@ -98,6 +129,36 @@ const App = () => {
   const navigateToCart = () => setCurrentPage('cart');
   const navigateToAdmin = () => setCurrentPage('admin');
   const navigateToAbout = () => setCurrentPage('about');
+  const navigateToTerms = () => {
+    setStaticPageReturnTo(isAuthenticated ? 'home' : 'signup');
+    setCurrentPage('terms-of-service');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+  const navigateToPrivacy = () => {
+    setStaticPageReturnTo(isAuthenticated ? 'home' : 'signup');
+    setCurrentPage('privacy-policy');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const navigateBackFromStaticPage = () => {
+    if (isAuthenticated) {
+      if (staticPageReturnTo === 'home' || STATIC_PAGES.includes(staticPageReturnTo)) {
+        navigateToHome();
+      } else {
+        setCurrentPage(staticPageReturnTo);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      return;
+    }
+
+    if (staticPageReturnTo === 'signup') {
+      navigateToSignup();
+    } else if (staticPageReturnTo === 'forgot-password') {
+      navigateToForgotPassword();
+    } else {
+      navigateToLogin();
+    }
+  };
 
   const navigateToProductDetails = (product) => {
     if (currentPage === 'productDetails') {
@@ -146,6 +207,39 @@ const App = () => {
     navigateToLogin();
   };
 
+  const getStaticPageProps = () => ({
+    onNavigateToHome: navigateBackFromStaticPage,
+    onNavigateToProfile: isAuthenticated ? navigateToProfile : undefined,
+    onNavigateToHistory: isAuthenticated ? navigateToHistory : undefined,
+    onNavigateToWishlist: isAuthenticated ? navigateToWishlist : undefined,
+    onNavigateToCart: isAuthenticated ? navigateToCart : undefined,
+    onNavigateToAbout: isAuthenticated ? navigateToAbout : undefined,
+    onLogout: handleLogout,
+    backLabel: isAuthenticated
+      ? 'Back to Home'
+      : staticPageReturnTo === 'signup'
+        ? 'Back to Sign Up'
+        : 'Back to Login'
+  });
+
+  const renderStaticPage = () => {
+    const props = getStaticPageProps();
+    switch (currentPage) {
+      case 'terms-of-service':
+        return <TermsOfService {...props} />;
+      case 'privacy-policy':
+        return <PrivacyPolicy {...props} />;
+      case 'faq':
+        return <FAQ {...props} />;
+      case 'shipping-info':
+        return <ShippingInfo {...props} />;
+      case 'returns-exchanges':
+        return <ReturnsExchanges {...props} />;
+      default:
+        return null;
+    }
+  };
+
 
   const addToWishlist = async (product) => {
     try {
@@ -179,10 +273,16 @@ const App = () => {
 
 
   if (!isAuthenticated) {
+    if (STATIC_PAGES.includes(currentPage)) {
+      return renderStaticPage();
+    }
+
     if (currentPage === 'signup') {
       return <Signup
         onNavigateToLogin={navigateToLogin}
         onSignupSuccess={handleSignup}
+        onNavigateToTerms={navigateToTerms}
+        onNavigateToPrivacy={navigateToPrivacy}
       />;
     }
 
@@ -204,6 +304,10 @@ const App = () => {
       onLoginSuccess={handleLogin}
       onNavigateToForgotPassword={navigateToForgotPassword}
     />;
+  }
+
+  if (STATIC_PAGES.includes(currentPage)) {
+    return renderStaticPage();
   }
 
   switch (currentPage) {

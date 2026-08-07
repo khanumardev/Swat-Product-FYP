@@ -2,6 +2,10 @@ import React from 'react';
 import { FaFacebook, FaTwitter, FaInstagram, FaLinkedin, FaMapMarkerAlt, FaPhone, FaEnvelope } from 'react-icons/fa';
 
 const Footer = () => {
+  const navigateToPage = (page) => {
+    window.dispatchEvent(new CustomEvent('app-navigate', { detail: page }));
+  };
+
   return (
     <footer className="bg-gray-900 pt-12 pb-6 animate-slide-up" style={{ animationDelay: '1.6s' }}>
       <div className="container mx-auto px-4">
@@ -43,10 +47,42 @@ const Footer = () => {
           <div>
             <h3 className="text-xl font-semibold text-white mb-4">Customer Service</h3>
             <ul className="space-y-2">
-              <li><a href="#" className="text-gray-400 hover:text-orange-400 transition">FAQ</a></li>
-              <li><a href="#" className="text-gray-400 hover:text-orange-400 transition">Shipping Information</a></li>
-              <li><a href="#" className="text-gray-400 hover:text-orange-400 transition">Returns & Exchanges</a></li>
-              <li><a href="#" className="text-gray-400 hover:text-orange-400 transition">Privacy Policy</a></li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigateToPage('faq')}
+                  className="text-gray-400 hover:text-orange-400 transition"
+                >
+                  FAQ
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigateToPage('shipping-info')}
+                  className="text-gray-400 hover:text-orange-400 transition"
+                >
+                  Shipping Information
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigateToPage('returns-exchanges')}
+                  className="text-gray-400 hover:text-orange-400 transition"
+                >
+                  Returns & Exchanges
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigateToPage('privacy-policy')}
+                  className="text-gray-400 hover:text-orange-400 transition"
+                >
+                  Privacy Policy
+                </button>
+              </li>
             </ul>
           </div>
 
