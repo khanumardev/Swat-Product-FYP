@@ -4,7 +4,7 @@ import RevealSection from '../components/ui/RevealSection';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
-const Signup = ({ onNavigateToLogin, onSignupSuccess }) => {
+const Signup = ({ onNavigateToLogin, onSignupSuccess, onNavigateToTerms, onNavigateToPrivacy }) => {
   const { register } = useAuth();
   const { showToast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
@@ -141,6 +141,14 @@ const Signup = ({ onNavigateToLogin, onSignupSuccess }) => {
 
   const handleTermsClick = (e, type) => {
     e.preventDefault();
+    if (type === 'Terms of Service' && onNavigateToTerms) {
+      onNavigateToTerms();
+      return;
+    }
+    if (type === 'Privacy Policy' && onNavigateToPrivacy) {
+      onNavigateToPrivacy();
+      return;
+    }
     showToast({ type: 'info', message: `${type} page coming soon!` });
   };
 

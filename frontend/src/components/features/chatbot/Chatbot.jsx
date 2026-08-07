@@ -386,18 +386,27 @@ const Chatbot = () => {
                       </div>
                     ))}
 
-                    {/* Typing Indicator */}
+                    {/* Improved Typing Indicator */}
                     {isTyping && (
                       <div className="flex justify-start animate-fade-in-up">
-                        <div className="bg-gray-700/50 rounded-2xl px-5 py-3">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 bg-gradient-to-r from-orange-500 to-pink-500 rounded-full flex items-center justify-center">
-                              <FaRobot className="text-sm" />
+                        <div className="bg-gray-700/50 rounded-2xl px-5 py-4 border border-gray-600/30">
+                          <div className="flex items-center gap-4">
+                            {/* Avatar */}
+                            <div className="w-10 h-10 bg-gradient-to-r from-orange-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0">
+                              <FaRobot className="text-white text-sm" />
                             </div>
-                            <div className="flex gap-2">
-                              <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0s' }}></div>
-                              <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
-                              <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+                            
+                            {/* Thinking Message */}
+                            <div>
+                              <div className="text-sm text-gray-400 font-medium mb-1.5">
+                                ZamaAI is thinking
+                              </div>
+                              <div className="flex gap-2 items-center">
+                                <div className="w-2.5 h-2.5 bg-gradient-to-r from-orange-400 to-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0s' }}></div>
+                                <div className="w-2.5 h-2.5 bg-gradient-to-r from-orange-400 to-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0.15s' }}></div>
+                                <div className="w-2.5 h-2.5 bg-gradient-to-r from-orange-400 to-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0.3s' }}></div>
+                                <span className="text-xs text-gray-500 ml-1">...</span>
+                              </div>
                             </div>
                           </div>
                         </div>
