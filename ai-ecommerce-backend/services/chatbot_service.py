@@ -27,255 +27,91 @@ def is_ollama_available():
         return False
 
 
-# ============ LLM INTENT PARSING ============
-
-def parse_intent_with_llm(query, product_names):
-    """
-    Use LLM to understand the user's intent and extract entities.
-    This replaces all keyword matching!
-    """
-    # Limit product names to avoid token overflow
-    product_names_str = ", ".join(product_names[:20])
-    
-    prompt = f"""You are an AI assistant that helps understand shopping queries.
-
-Available product names: {product_names_str}
-
-User query: "{query}"
-
-Analyze this query and return a JSON response with:
-1. intent: One of [PRICE, COMPARISON, RECOMMENDATION, DETAILS, AVAILABILITY, CATEGORY, PURPOSE, SEARCH, GREETING, OUT_OF_TOPIC]
-2. entities: Extract relevant information like:
-   - For PRICE: price_type (cheapest/most_expensive), min_price, max_price
-   - For COMPARISON: products (list of product names)
-   - For DETAILS: product (product name)
-   - For CATEGORY: category
-   - For PURPOSE: purpose
-   - For AVAILABILITY: product (product name)
-3. is_product_related: true/false
-
-Examples:
-- Query: "What's the cheapest product?"
-  → {{"intent": "PRICE", "entities": {{"price_type": "cheapest"}}, "is_product_related": true}}
-  
-- Query: "Compare Iphone 17 and Samsung"
-  → {{"intent": "COMPARISON", "entities": {{"products": ["Iphone 17", "Samsung"]}}, "is_product_related": true}}
-
-- Query: "Show me something for gaming"
-  → {{"intent": "PURPOSE", "entities": {{"purpose": "gaming"}}, "is_product_related": true}}
-
-- Query: "What's the weather today?"
-  → {{"intent": "OUT_OF_TOPIC", "entities": {{}}, "is_product_related": false}}
-
-- Query: "Tell me about the Table"
-  → {{"intent": "DETAILS", "entities": {{"product": "Table"}}, "is_product_related": true}}
-
-Return ONLY the JSON, no other text."""
-
-    try:
-        response = ollama.generate(model=LLM_MODEL, prompt=prompt)
-        result = json.loads(response['response'].strip())
-        return result
-    except Exception as e:
-        logger.error(f"LLM intent parsing error: {e}")
-        return {"intent": "SEARCH", "entities": {}, "is_product_related": True}
-
-
 def get_all_product_names(df):
     """Get list of all product names for context."""
     return df['name'].tolist() if 'name' in df.columns else []
 
 
-# ============ SMART RETRIEVAL BASED ON INTENT ============
-
-def smart_retrieve(df, intent, entities, top_k=5):
-    """
-    Retrieve products based on LLM-parsed intent and entities.
-    NOW INCLUDES OUT-OF-STOCK PRODUCTS with stock status.
-    """
-    df_copy = df.copy()
-    
-    # ====== PRICE INTENT ======
-    if intent == "PRICE":
-        price_type = entities.get("price_type", "")
-        min_price = entities.get("min_price")
-        max_price = entities.get("max_price")
-        
-        if price_type == "cheapest":
-            # Show cheapest products (all stocks)
-            return df_copy.sort_values(by='price', ascending=True).head(top_k)
-        
-        if price_type == "most_expensive":
-            # Show most expensive products (all stocks)
-            return df_copy.sort_values(by='price', ascending=False).head(top_k)
-        
-        if min_price is not None and max_price is not None:
-            filtered = df_copy[(df_copy['price'] >= min_price) & (df_copy['price'] <= max_price)]
-            return filtered.sort_values(by='price', ascending=True).head(top_k * 2)
-        
-        if min_price is not None:
-            filtered = df_copy[df_copy['price'] <= min_price]
-            return filtered.sort_values(by='price', ascending=True).head(top_k * 2)
-        
-        return df_copy.sort_values(by='price', ascending=True).head(top_k)
-    
-    # ====== COMPARISON INTENT ======
-    if intent == "COMPARISON":
-        product_names = entities.get("products", [])
-        results = pd.DataFrame()
-        for name in product_names:
-            if not name:
-                continue
-            # Try exact match
-            match = df_copy[df_copy['name'].str.lower() == name.lower()]
-            if len(match) == 0:
-                # Try partial match
-                match = df_copy[df_copy['name'].str.lower().str.contains(name.lower(), na=False)]
-            if len(match) > 0:
-                results = pd.concat([results, match.iloc[0:1]])
-        return results.head(3)
-    
-    # ====== DETAILS INTENT ======
-    if intent == "DETAILS":
-        product_name = entities.get("product", "")
-        if product_name:
-            match = df_copy[df_copy['name'].str.lower() == product_name.lower()]
-            if len(match) == 0:
-                match = df_copy[df_copy['name'].str.lower().str.contains(product_name.lower(), na=False)]
-            return match.head(1)
-        return pd.DataFrame()
-    
-    # ====== CATEGORY INTENT ======
-    if intent == "CATEGORY":
-        category = entities.get("category", "")
-        if category and 'category' in df_copy.columns:
-            matched = df_copy[df_copy['category'].str.lower().str.contains(category.lower(), na=False)]
-            return matched.head(top_k * 2)
-        return pd.DataFrame()
-    
-    # ====== PURPOSE INTENT ======
-    if intent == "PURPOSE":
-        purpose = entities.get("purpose", "")
-        if purpose and 'purpose' in df_copy.columns:
-            matched = df_copy[df_copy['purpose'].str.lower().str.contains(purpose.lower(), na=False)]
-            return matched.head(top_k * 2)
-        return pd.DataFrame()
-    
-    # ====== AVAILABILITY INTENT ======
-    if intent == "AVAILABILITY":
-        product_name = entities.get("product", "")
-        if product_name:
-            match = df_copy[df_copy['name'].str.lower().str.contains(product_name.lower(), na=False)]
-            return match.head(5)
-        return df_copy.head(5)
-    
-    # ====== RECOMMENDATION INTENT ======
-    if intent == "RECOMMENDATION":
-        # Return top products by price (all stocks)
-        return df_copy.sort_values(by='price', ascending=False).head(top_k)
-    
-    # ====== DEFAULT: SEARCH ======
-    return pd.DataFrame()
-
-
-# ============ LLM RESPONSE GENERATION ============
-
-def generate_response_with_llm(query, products_df, intent, entities):
-    """
-    Generate a natural response using LLM with product context.
-    NOW INCLUDES STOCK STATUS for all products.
-    """
-    if len(products_df) == 0:
-        return "I couldn't find any products matching your request. Could you try different keywords?"
-    
-    # Format products for LLM with stock status
+def format_products_for_llm(df, max_products=50):
+    """Format products for LLM context"""
     products_text = ""
-    for idx, p in products_df.iterrows():
-        stock = p.get('stock', 0)
-        stock_status = "In Stock" if stock > 0 else "Out of Stock"
-        stock_emoji = "✅" if stock > 0 else "❌"
+    for idx, p in df.head(max_products).iterrows():
+        stock_status = "In Stock" if p.get('stock', 0) > 0 else "Out of Stock"
         products_text += f"""
-Product:
+Product {idx+1}:
 - Name: {p['name']}
 - Category: {p['category']}
 - Price: Rs. {p['price']:,.0f}
 - Description: {p['description']}
 - Purpose: {p.get('purpose', 'General')}
-- Stock: {stock_status} {stock_emoji}
+- Stock: {stock_status}
 ---"""
+    return products_text
+
+
+# ============ LLM UNDERSTANDING + SEARCH ============
+
+def understand_and_find_products_with_llm(user_query, df):
+    """
+    Let the LLM understand the query and find matching products.
+    NO keyword matching - the LLM does the thinking!
+    """
+    products_text = format_products_for_llm(df)
     
-    # Build prompt with context
-    prompt = f"""You are ZamaAI, a friendly shopping assistant for Swat Products store.
+    prompt = f"""You are an intelligent shopping assistant for Swat Products store.
 
-The user asked: "{query}"
-
-Based on the user's query, here are the relevant products from our store:
+Here are ALL the products available in the store:
 {products_text}
 
-Your task:
-1. Respond naturally and conversationally to the user's query.
-2. Use ONLY the product information provided above.
-3. Be helpful and friendly.
-4. If the user asked for a comparison, compare the products clearly.
-5. If the user asked for the cheapest/most expensive, highlight that clearly.
-6. If the user asked for details, provide comprehensive information.
-7. ALWAYS mention the stock status of each product (In Stock or Out of Stock).
-8. If a product is Out of Stock, mention that clearly.
-9. Keep responses clear and engaging (2-4 sentences).
-10. Use emojis occasionally to make responses friendly.
+The user asked: "{user_query}"
 
-Response:"""
+Your task:
+1. UNDERSTAND what the user is looking for. Think about what they MEAN, not just exact words.
+   - "keyboard" → keyboard products
+   - "typing device" → keyboard products (same meaning!)
+   - "gaming input" → keyboard, mouse, or gaming accessories
+   - "mechanical keys" → mechanical keyboard
+   - "something for coding" → keyboard, laptop, or monitor
+   - "phone" → smartphones
+   - "handset" → smartphones (same meaning!)
+   - "wireless earphones" → headphones or earbuds
+
+2. Find the products that BEST match what the user wants.
+3. Return the matching products with their details.
+
+Return ONLY the products that match, formatted like this:
+Product Name: [name]
+Category: [category]
+Price: [price]
+Description: [description]
+Stock: [In Stock/Out of Stock]
+---
+
+If no products match, return: "No matching products found."
+
+IMPORTANT: 
+- Think about what the user MEANS, not just exact word matching.
+- If the user asks for "keyboard", look for products with "keyboard" in name or description.
+- If the user says "typing device", understand they want a keyboard.
+- If the user says "gaming device", consider gaming products.
+- Be smart about understanding the user's true intent!"""
 
     try:
         response = ollama.generate(model=LLM_MODEL, prompt=prompt)
         return response['response'].strip()
     except Exception as e:
-        logger.error(f"LLM generation error: {e}")
-        return generate_fallback_response(products_df)
-
-
-def generate_fallback_response(products_df):
-    """Generate simple response when LLM fails - includes stock status."""
-    if len(products_df) == 0:
-        return "I couldn't find any products. Please try again."
-    
-    response = f"I found {len(products_df)} products:\n\n"
-    for idx, p in products_df.iterrows():
-        stock = p.get('stock', 0)
-        stock_status = "In Stock" if stock > 0 else "Out of Stock"
-        response += f"• {p['name']} - Rs. {p['price']:,.0f} ({stock_status})\n"
-        response += f"  {p['description'][:80]}...\n\n"
-    return response
-
-
-# ============ OUT OF TOPIC DETECTION ============
-
-def get_out_of_topic_response():
-    """Generate response for out-of-topic questions."""
-    return """I'm sorry, I can only help with questions about products in our **Swat Products** store. 🛍️
-
-I can help you with:
-- 🔍 Finding products by name, category, or purpose
-- 💰 Price information and comparisons
-- 🎯 Product recommendations
-- 📝 Product details and availability
-
-Try asking:
-- "What's the best gaming phone?"
-- "Show me products under Rs. 5000"
-- "Compare Iphone 17 and Samsung"
-- "Is the Table in stock?"
-
-How can I help you with our products today? 🌟"""
+        logger.error(f"LLM understanding error: {e}")
+        return None
 
 
 # ============ MAIN CHATBOT FUNCTION ============
 
 def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_id=None):
     """
-    Main chatbot function - LLM-First approach.
-    Uses LLM to understand intent, then smart retrieval, then LLM to respond.
-    NOW INCLUDES OUT-OF-STOCK PRODUCTS with stock status.
+    Main chatbot function - LLM does EVERYTHING.
+    - Understands the query
+    - Finds matching products
+    - Generates response
     """
     from services.ai_service import get_model, get_index, get_products_df
     
@@ -290,47 +126,72 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
     llm_available = is_ollama_available() if USE_LLM else False
     
     try:
-        # STEP 1: Use LLM to understand the query (if available)
         if llm_available:
-            product_names = get_all_product_names(df)
-            parsed = parse_intent_with_llm(user_query, product_names)
+            # Let LLM understand the query and find products
+            llm_result = understand_and_find_products_with_llm(user_query, df)
             
-            intent = parsed.get("intent", "SEARCH")
-            entities = parsed.get("entities", {})
-            is_product_related = parsed.get("is_product_related", True)
+            if llm_result and "No matching products found" not in llm_result:
+                # Generate a natural response based on the LLM's understanding
+                response_prompt = f"""You are ZamaAI, a friendly shopping assistant for Swat Products store.
+
+The user asked: "{user_query}"
+
+Based on your understanding, here are the matching products:
+{llm_result}
+
+Generate a natural, conversational response:
+1. Be friendly and helpful
+2. Mention the best matching product first
+3. Include price and stock status
+4. Keep it concise (2-4 sentences)
+5. Use emojis occasionally
+
+Response:"""
+                
+                response = ollama.generate(model=LLM_MODEL, prompt=response_prompt)
+                return response['response'].strip()
             
-            logger.info(f"LLM Parsed - Intent: {intent}, Entities: {entities}")
-            
-            # Handle out of topic
-            if not is_product_related or intent == "OUT_OF_TOPIC":
-                return get_out_of_topic_response()
-            
-            # STEP 2: Smart retrieval based on intent
-            result_df = smart_retrieve(df, intent, entities, top_k=top_k)
-            
-            # STEP 3: If no results, fallback to FAISS
-            if len(result_df) == 0:
-                logger.info("No results from smart retrieval, using FAISS")
+            # If LLM didn't find anything, try FAISS as fallback
+            else:
+                logger.info("LLM found no products, using FAISS fallback")
                 query_vector = model.encode([user_query]).astype("float32")
                 search_k = min(top_k * 3, index.ntotal)
                 distances, indices = index.search(query_vector, search_k)
                 
+                results = []
                 for position, idx in enumerate(indices[0]):
                     if idx < len(df):
                         product = df.iloc[idx]
-                        result_df = pd.concat([result_df, product.to_frame().T])
-                        if len(result_df) >= top_k:
-                            break
-            
-            # STEP 4: If still no results, fallback
-            if len(result_df) == 0:
-                return "I couldn't find any products matching your query. Could you try different keywords?"
-            
-            # STEP 5: Generate response using LLM
-            response = generate_response_with_llm(user_query, result_df, intent, entities)
-            return response
+                        similarity = float(1 / (1 + distances[0][position]))
+                        
+                        purpose_value = product.get('purpose', '')
+                        if pd.isna(purpose_value):
+                            purpose_value = ''
+                        
+                        description_value = product.get('description', '')
+                        if pd.isna(description_value):
+                            description_value = ''
+                        
+                        if similarity >= similarity_threshold:
+                            results.append({
+                                "id": int(product['id']),
+                                "name": str(product['name']),
+                                "category": str(product['category']),
+                                "description": str(description_value),
+                                "price": float(product['price']),
+                                "purpose": str(purpose_value),
+                                "stock": int(product.get('stock', 0)),
+                                "similarity": round(similarity, 3)
+                            })
+                
+                results = sorted(results, key=lambda x: x['similarity'], reverse=True)[:top_k]
+                
+                if not results:
+                    return "I couldn't find any products matching your query. Could you try different keywords?"
+                
+                return generate_fallback_response_from_list(results)
         
-        # ====== FALLBACK: If LLM is not available, use FAISS + simple response ======
+        # ====== FALLBACK: If LLM is not available, use FAISS ======
         else:
             query_vector = model.encode([user_query]).astype("float32")
             search_k = min(top_k * 3, index.ntotal)
@@ -375,7 +236,7 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
 
 
 def generate_fallback_response_from_list(products):
-    """Generate fallback response from product list - includes stock status."""
+    """Generate fallback response from product list"""
     if len(products) == 1:
         p = products[0]
         stock_status = "In Stock" if p.get('stock', 0) > 0 else "Out of Stock"
