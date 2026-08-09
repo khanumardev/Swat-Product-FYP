@@ -1,0 +1,14 @@
+id,name,category,description,purpose,price,stock,combined_text
+2,Traditional Swat Shawl - Premium,Clothing,"Handmade premium shawl from Swat valley, 100% pure wool","Office Work, Student",3200.0,32,"Traditional Swat Shawl - Premium Clothing Handmade premium shawl from Swat valley, 100% pure wool Office Work, Student"
+4,Traditional Embroidered Clutch,Accessories,Hand-embroidered clutch bag with mirror work and traditional motifs,"Office Work, Student",1800.0,53,"Traditional Embroidered Clutch Accessories Hand-embroidered clutch bag with mirror work and traditional motifs Office Work, Student"
+5,Swat Stone Necklace Set,Jewelry,"Handcrafted necklace with local Swat gemstones, includes earrings",Office Work,2800.0,13,"Swat Stone Necklace Set Jewelry Handcrafted necklace with local Swat gemstones, includes earrings Office Work"
+9,Ergonomic Office Chair,Furniture,"Ergonomic chair with lumbar support, ideal for long coding sessions","Programmer, Office Work",15000.0,3,"Ergonomic Office Chair Furniture Ergonomic chair with lumbar support, ideal for long coding sessions Programmer, Office Work"
+10,Samsung S27 Ultra,electronics,Samsung Mobile,,2000.0,0,Samsung S27 Ultra electronics Samsung Mobile
+11,Table,accessories,A beautiful table,office,1500.0,0,Table accessories A beautiful table office
+12,Iphone 17,electronics,An iphone,"gaming, student",13000.0,2,"Iphone 17 electronics An iphone gaming, student"
+13,PC,electronics,A PC,"gaming, student, videoEditing",20000.0,0,"PC electronics A PC gaming, student, videoEditing"
+15,watch,electronics,A beautiful watch.,office,1200.0,9,watch electronics A beautiful watch. office
+16,basket,home,A basket.,"traveling, office",1200.0,4,"basket home A basket. traveling, office"
+17,Wireless Headphones,electronics,Noise-cancelling wireless headphones with 30hr battery,"gaming, traveling, student",2300.0,3,"Wireless Headphones electronics Noise-cancelling wireless headphones with 30hr battery gaming, traveling, student"
+18,PTCL Router,electronics,"A PTCL Router with 5 GHz and good quality connection, and covers wide area.","office, programmer, gaming",2000.0,5,"PTCL Router electronics A PTCL Router with 5 GHz and good quality connection, and covers wide area. office, programmer, gaming"
+19,Core i7 11th Gen laptop,electronics,"A powerful, fast machine for work, school, and multitasking. It handles heavy apps, web browsing with many tabs, and light gaming smoothly. The 11th Gen chip boosts speed, while 16GB RAM and the SSD keep the system quick.","gaming, programmer, student",10000.0,4,"Core i7 11th Gen laptop electronics A powerful, fast machine for work, school, and multitasking. It handles heavy apps, web browsing with many tabs, and light gaming smoothly. The 11th Gen chip boosts speed, while 16GB RAM and the SSD keep the system quick. gaming, programmer, student"

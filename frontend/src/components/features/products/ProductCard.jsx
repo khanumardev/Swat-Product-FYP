@@ -195,15 +195,24 @@ const ProductCard = ({
           />
 
           {!!(product.featured ?? product.isFeatured) && (
-            <div className="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg">
+            <div className="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg z-10">
               Featured
+            </div>
+          )}
+
+          {/* Out of Stock Badge Overlay */}
+          {product.stock === 0 && (
+            <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-10">
+              <div className="bg-red-600/90 px-6 py-3 rounded-xl border-2 border-red-400 shadow-lg transform -rotate-12">
+                <span className="text-white font-bold text-xl uppercase tracking-wider">Out of Stock</span>
+              </div>
             </div>
           )}
 
           {!isAdmin && (
             <button
               onClick={handleWishlistClick}
-              className={`absolute top-3 right-3 w-10 h-10 rounded-full flex items-center justify-center z-10 transition-all ${isWishlisted ? 'bg-red-500 text-white' : 'bg-gray-900/80 text-gray-300 hover:bg-red-500 hover:text-white'}`}
+              className={`absolute top-3 right-3 w-10 h-10 rounded-full flex items-center justify-center z-20 transition-all ${isWishlisted ? 'bg-red-500 text-white' : 'bg-gray-900/80 text-gray-300 hover:bg-red-500 hover:text-white'}`}
             >
               <FaHeart className={isWishlisted ? 'text-white' : ''} />
             </button>

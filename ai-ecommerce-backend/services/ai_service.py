@@ -101,6 +101,7 @@ def retrain_ai_models():
                     "purpose": p.purpose or "",
                     "price": p.price,
                     "stock": p.stock,
+                    "image_url": p.image_url or "",
                     "combined_text": combined_text
                 })
             
@@ -180,6 +181,12 @@ def semantic_search(query, top_k=5):
                 if pd.isna(description_value):
                     description_value = ''
                 
+                image_url = product.get('image_url', '')
+                if pd.isna(image_url):
+                    image_url = ''
+                
+                stock_value = int(product.get('stock', 0)) if not pd.isna(product.get('stock', 0)) else 0
+                
                 results.append({
                     "id": int(product['id']),
                     "name": str(product['name']),
@@ -187,6 +194,8 @@ def semantic_search(query, top_k=5):
                     "description": str(description_value),
                     "price": float(product['price']),
                     "purpose": str(purpose_value),
+                    "stock": stock_value,
+                    "image_url": str(image_url),
                     "similarity_score": float(1 / (1 + distances[0][position]))
                 })
         
@@ -226,13 +235,21 @@ def get_similar_products(product_id, top_k=4):
                 if pd.isna(description_value):
                     description_value = ''
                 
+                image_url = product.get('image_url', '')
+                if pd.isna(image_url):
+                    image_url = ''
+                
+                stock_value = int(product.get('stock', 0)) if not pd.isna(product.get('stock', 0)) else 0
+                
                 results.append({
                     "id": int(product['id']),
                     "name": str(product['name']),
                     "category": str(product['category']),
                     "description": str(description_value),
                     "price": float(product['price']),
-                    "purpose": str(purpose_value)
+                    "purpose": str(purpose_value),
+                    "stock": stock_value,
+                    "image_url": str(image_url)
                 })
         
         return results[:top_k]
@@ -262,13 +279,21 @@ def cold_start_recommendations(top_k=6):
             if pd.isna(description_value):
                 description_value = ''
             
+            image_url = product.get('image_url', '')
+            if pd.isna(image_url):
+                image_url = ''
+            
+            stock_value = int(product.get('stock', 0)) if not pd.isna(product.get('stock', 0)) else 0
+            
             results.append({
                 "id": int(product['id']),
                 "name": str(product['name']),
                 "category": str(product['category']),
                 "description": str(description_value),
                 "price": float(product['price']),
-                "purpose": str(purpose_value)
+                "purpose": str(purpose_value),
+                "stock": stock_value,
+                "image_url": str(image_url)
             })
         
         return results
@@ -451,6 +476,12 @@ def get_personalized_recommendations(user_id, top_k=6):
                 if pd.isna(description_value):
                     description_value = ''
                 
+                image_url = product.get('image_url', '')
+                if pd.isna(image_url):
+                    image_url = ''
+                
+                stock_value = int(product.get('stock', 0)) if not pd.isna(product.get('stock', 0)) else 0
+                
                 results.append({
                     "id": int(product['id']),
                     "name": str(product['name']),
@@ -458,6 +489,8 @@ def get_personalized_recommendations(user_id, top_k=6):
                     "description": str(description_value),
                     "price": float(product['price']),
                     "purpose": str(purpose_value),
+                    "stock": stock_value,
+                    "image_url": str(image_url),
                     "recommendation_score": round(candidate_scores[product_id], 4)
                 })
         

@@ -32,13 +32,12 @@ const AboutUs = ({
         onHistoryOpen={onNavigateToHistory}
         onWishlistOpen={onNavigateToWishlist}
         onCartOpen={onNavigateToCart}
-        onAboutOpen={() => { }}
+        onAboutOpen={() => {}}
       />
 
       <main className="container mx-auto px-4 py-8 max-w-7xl">
 
         <RevealSection>
-
           <button
             onClick={onNavigateToHome}
             className="mb-8 flex items-center gap-2 text-orange-400 hover:text-orange-300 transition group"
@@ -93,8 +92,16 @@ const AboutUs = ({
                 "I built the platform I wished existed when I was <br /><span className="text-orange-400 font-bold not-italic font-sans">drowning in endless shopping tabs.</span>"
               </h3>
               <div className="flex items-center gap-4 pl-8">
-                <div className="w-14 h-14 bg-gradient-to-br from-orange-500 to-pink-500 rounded-full flex items-center justify-center font-bold text-xl text-white shadow-lg shadow-orange-500/20">
-                  UK
+                <div className="w-14 h-14 bg-gradient-to-br from-orange-500 to-pink-500 rounded-full flex items-center justify-center font-bold text-xl text-white shadow-lg shadow-orange-500/20 overflow-hidden">
+                  <img 
+                    src="/images/team/umar-khan.jpeg" 
+                    alt="Umar Khan"
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                      e.target.parentElement.textContent = 'UK';
+                    }}
+                  />
                 </div>
                 <div>
                   <div className="font-bold text-lg text-white">Umar Khan</div>
@@ -143,9 +150,18 @@ const AboutUs = ({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
 
+            {/* Umar Khan - UK */}
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2rem] p-8 border border-gray-700/50 hover:border-orange-500/30 transition-all duration-300 hover:-translate-y-2 group">
-              <div className="w-20 h-20 bg-gradient-to-br from-orange-500 to-pink-500 rounded-2xl flex items-center justify-center font-bold text-3xl text-white mb-6 shadow-lg shadow-orange-500/20 group-hover:scale-110 transition-transform">
-                UK
+              <div className="w-32 h-32 rounded-2xl overflow-hidden mb-6 shadow-lg shadow-orange-500/20 group-hover:scale-105 transition-transform">
+                <img 
+                  src="/images/team/umar-khan.jpeg" 
+                  alt="Umar Khan"
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    e.target.parentElement.innerHTML = '<div class="w-full h-full bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center font-bold text-4xl text-white">UK</div>';
+                  }}
+                />
               </div>
               <h3 className="text-2xl font-bold mb-1 text-white">Umar Khan</h3>
               <div className="text-orange-400 font-medium mb-4">Founder & CEO</div>
@@ -160,9 +176,18 @@ const AboutUs = ({
             </div>
 
 
+            {/* Arshad Ali Faiz - AF */}
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2rem] p-8 border border-gray-700/50 hover:border-purple-500/30 transition-all duration-300 hover:-translate-y-2 group">
-              <div className="w-20 h-20 bg-gradient-to-br from-purple-500 to-blue-500 rounded-2xl flex items-center justify-center font-bold text-3xl text-white mb-6 shadow-lg shadow-purple-500/20 group-hover:scale-110 transition-transform">
-                AF
+              <div className="w-32 h-32 rounded-2xl overflow-hidden mb-6 shadow-lg shadow-purple-500/20 group-hover:scale-105 transition-transform">
+                <img 
+                  src="/images/team/arshad-ali-faiz.jpg" 
+                  alt="Arshad Ali Faiz"
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    e.target.parentElement.innerHTML = '<div class="w-full h-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center font-bold text-4xl text-white">AF</div>';
+                  }}
+                />
               </div>
               <h3 className="text-2xl font-bold mb-1 text-white">Arshad Ali Faiz</h3>
               <div className="text-purple-400 font-medium mb-4">Software Developer</div>
@@ -176,11 +201,20 @@ const AboutUs = ({
             </div>
 
 
+            {/* Attaullah Khan - AK */}
             <div className="bg-gray-800/40 backdrop-blur-md rounded-[2rem] p-8 border border-gray-700/50 hover:border-pink-500/30 transition-all duration-300 hover:-translate-y-2 group">
-              <div className="w-20 h-20 bg-gradient-to-br from-pink-500 to-red-500 rounded-2xl flex items-center justify-center font-bold text-3xl text-white mb-6 shadow-lg shadow-pink-500/20 group-hover:scale-110 transition-transform">
-                AK
+              <div className="w-32 h-32 rounded-2xl overflow-hidden mb-6 shadow-lg shadow-pink-500/20 group-hover:scale-105 transition-transform">
+                <img 
+                  src="/images/team/attaullah-khan.jpeg" 
+                  alt="Attaullah Khan"
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    e.target.parentElement.innerHTML = '<div class="w-full h-full bg-gradient-to-br from-pink-500 to-red-500 flex items-center justify-center font-bold text-4xl text-white">AK</div>';
+                  }}
+                />
               </div>
-              <h3 className="text-2xl font-bold mb-1 text-white">Attaullah khan</h3>
+              <h3 className="text-2xl font-bold mb-1 text-white">Attaullah Khan</h3>
               <div className="text-pink-400 font-medium mb-4">QA / Testing Lead</div>
               <p className="text-gray-400 mb-6 text-sm leading-relaxed">
                 With a keen eye for detail, Attaullah ensures that every feature deployed is virtually bug-free, optimizing the user journey across all devices.

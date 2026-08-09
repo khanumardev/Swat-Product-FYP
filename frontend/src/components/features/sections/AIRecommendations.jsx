@@ -29,15 +29,25 @@ const AIRecommendations = ({ products = [], onAddToCart, onProductSelectForSetup
       const data = await response.json();
       
       if (response.ok) {
-        setAiRecommendations(data.recommendations || []);
+        // Ensure each product has an image_url field
+        const recommendations = (data.recommendations || []).map(product => ({
+          ...product,
+          // Map image_url to image for ProductCard compatibility
+          image: product.image_url || 'https://via.placeholder.com/600x600?text=Product',
+          image_url: product.image_url || 'https://via.placeholder.com/600x600?text=Product',
+          stock: product.stock !== undefined ? product.stock : 0,
+        }));
+        setAiRecommendations(recommendations);
       } else {
         // Fallback to regular products if AI fails
-        setAiRecommendations((products || []).slice(0, 4));
+        const fallbackProducts = (products || []).slice(0, 4);
+        setAiRecommendations(fallbackProducts);
       }
     } catch (error) {
       console.error('AI recommendations error:', error);
       // Fallback to regular products
-      setAiRecommendations((products || []).slice(0, 4));
+      const fallbackProducts = (products || []).slice(0, 4);
+      setAiRecommendations(fallbackProducts);
     } finally {
       setLoading(false);
     }
@@ -113,6 +123,17 @@ const AIRecommendations = ({ products = [], onAddToCart, onProductSelectForSetup
                   </span>
                 </div>
               </div>
+
+              {/* Out of Stock Badge */}
+              {product.stock === 0 && (
+                <div className="absolute top-4 right-4 pointer-events-none">
+                  <div className="bg-red-600/90 backdrop-blur-md px-3 py-1 rounded-full border border-red-400/50">
+                    <span className="text-[10px] font-bold text-white uppercase tracking-tighter">
+                      Out of Stock
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
