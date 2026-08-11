@@ -32,11 +32,29 @@ def get_all_product_names(df):
     return df['name'].tolist() if 'name' in df.columns else []
 
 
+def get_real_time_stock_for_chatbot(product_id):
+    """Get real-time stock from database for chatbot"""
+    try:
+        from app import app
+        from models.product import Product
+        
+        with app.app_context():
+            product = Product.query.get(product_id)
+            if product:
+                return product.stock or 0
+    except Exception as e:
+        logger.error(f"Failed to fetch real-time stock for {product_id}: {e}")
+    return 0
+
+
 def format_products_for_llm(df, max_products=50):
-    """Format products for LLM context"""
+    """Format ALL products for LLM context with REAL-TIME stock"""
     products_text = ""
     for idx, p in df.head(max_products).iterrows():
-        stock_status = "In Stock" if p.get('stock', 0) > 0 else "Out of Stock"
+        # Get REAL-TIME stock from database
+        real_stock = get_real_time_stock_for_chatbot(int(p['id']))
+        stock_status = "In Stock" if real_stock > 0 else "Out of Stock"
+        stock_emoji = "✅" if real_stock > 0 else "❌"
         products_text += f"""
 Product {idx+1}:
 - Name: {p['name']}
@@ -44,8 +62,18 @@ Product {idx+1}:
 - Price: Rs. {p['price']:,.0f}
 - Description: {p['description']}
 - Purpose: {p.get('purpose', 'General')}
-- Stock: {stock_status}
+- Stock: {stock_status} {stock_emoji}
 ---"""
+    
+    # Add a clear warning to prevent hallucination
+    products_text += """
+
+⚠️ IMPORTANT: THIS IS THE COMPLETE LIST OF PRODUCTS AVAILABLE IN THE STORE.
+- ONLY recommend products from this list.
+- NEVER invent or suggest products not in this list.
+- If no product matches, politely say so and suggest browsing other categories.
+- DO NOT mention brands or products like "TP-Link", "Archer AX20", or any other product not listed above."""
+    
     return products_text
 
 
@@ -60,10 +88,24 @@ def understand_and_find_products_with_llm(user_query, df):
     
     prompt = f"""You are an intelligent shopping assistant for Swat Products store.
 
-Here are ALL the products available in the store:
+Here are ALL the products available in the store (THIS IS THE COMPLETE LIST):
 {products_text}
 
 The user asked: "{user_query}"
+
+CRITICAL RULES - YOU MUST FOLLOW THESE:
+1. ONLY select products from the list above. NEVER invent products.
+2. If the user asks for a SPECIFIC product (e.g., "GMMK Pro keyboard"):
+   - Find that exact product if it exists
+   - Return it even if it's out of stock
+3. If the user asks for a CATEGORY (e.g., "gaming keyboard", "wifi router"):
+   - Find all matching products
+   - Include their stock status
+4. If no products match, return: "No matching products found."
+5. DO NOT suggest "Wireless Headphones" when the user asks for a "keyboard" - they are different products!
+6. The list above is the ONLY source of products you can recommend.
+7. If you see a product is "Out of Stock ❌", mention that clearly.
+8. If there are NO matching products, say so honestly.
 
 Your task:
 1. UNDERSTAND what the user is looking for. Think about what they MEAN, not just exact words.
@@ -75,9 +117,10 @@ Your task:
    - "phone" → smartphones
    - "handset" → smartphones (same meaning!)
    - "wireless earphones" → headphones or earbuds
+   - "wifi router" → router products
 
-2. Find the products that BEST match what the user wants.
-3. Return the matching products with their details.
+2. Find the products from the list above that BEST match.
+3. Return ONLY the matching products from the list.
 
 Return ONLY the products that match, formatted like this:
 Product Name: [name]
@@ -89,12 +132,10 @@ Stock: [In Stock/Out of Stock]
 
 If no products match, return: "No matching products found."
 
-IMPORTANT: 
-- Think about what the user MEANS, not just exact word matching.
-- If the user asks for "keyboard", look for products with "keyboard" in name or description.
-- If the user says "typing device", understand they want a keyboard.
-- If the user says "gaming device", consider gaming products.
-- Be smart about understanding the user's true intent!"""
+REMEMBER: 
+- A keyboard is NOT headphones. Only return keyboards for keyboard queries.
+- A router is NOT headphones. Only return routers for router queries.
+- Be honest about stock status."""
 
     try:
         response = ollama.generate(model=LLM_MODEL, prompt=prompt)
@@ -136,15 +177,37 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
 
 The user asked: "{user_query}"
 
-Based on your understanding, here are the matching products:
+Here are the EXACT matching products from our store:
 {llm_result}
+
+CRITICAL RULES - YOU MUST FOLLOW THESE:
+1. ALWAYS mention the product the user asked for if it's in the list above.
+2. If the user asked for a SPECIFIC product (like "GMMK Pro keyboard") and it's OUT OF STOCK:
+   - Clearly say: "The GMMK Pro keyboard is currently Out of Stock ❌"
+   - Then say: "Would you like me to suggest some alternatives?"
+   - ONLY suggest alternatives from the list above
+   - DO NOT pretend the headphones are a keyboard replacement
+3. If the user asks for a CATEGORY (like "gaming keyboard", "wifi router") and the product is OUT OF STOCK:
+   - Say it's out of stock
+   - Suggest other products from the same category if available
+   - If no other products in that category, suggest other categories
+4. ONLY recommend products from the list above. NEVER invent products.
+5. NEVER mention products like "TP-Link Archer AX20" or any other product not in the list.
+6. If a product is out of stock, say so clearly with "Out of Stock ❌".
+7. If a product is in stock, say "In Stock ✅".
+8. If there are NO in-stock products that match, politely say so and offer to help with other products.
+9. If you're unsure about a product, don't mention it.
+10. Only recommend products that actually exist in the list above.
 
 Generate a natural, conversational response:
 1. Be friendly and helpful
 2. Mention the best matching product first
 3. Include price and stock status
-4. Keep it concise (2-4 sentences)
-5. Use emojis occasionally
+4. Be honest about stock status
+5. If the specific product is out of stock, say so clearly
+6. Offer alternatives ONLY if the user wants them
+7. Keep it concise (2-4 sentences)
+8. Use emojis occasionally
 
 Response:"""
                 
@@ -172,6 +235,9 @@ Response:"""
                         if pd.isna(description_value):
                             description_value = ''
                         
+                        # Get REAL-TIME stock
+                        real_stock = get_real_time_stock_for_chatbot(int(product['id']))
+                        
                         if similarity >= similarity_threshold:
                             results.append({
                                 "id": int(product['id']),
@@ -180,7 +246,7 @@ Response:"""
                                 "description": str(description_value),
                                 "price": float(product['price']),
                                 "purpose": str(purpose_value),
-                                "stock": int(product.get('stock', 0)),
+                                "stock": real_stock,
                                 "similarity": round(similarity, 3)
                             })
                 
@@ -188,6 +254,19 @@ Response:"""
                 
                 if not results:
                     return "I couldn't find any products matching your query. Could you try different keywords?"
+                
+                # Check if the user asked for a specific product
+                user_query_lower = user_query.lower()
+                specific_product = None
+                for product in results:
+                    product_name = product['name'].lower()
+                    if product_name in user_query_lower or any(word in user_query_lower for word in product_name.split()[:2]):
+                        specific_product = product
+                        break
+                
+                # If specific product found but out of stock
+                if specific_product and specific_product.get('stock', 0) == 0:
+                    return f"The **{specific_product['name']}** is currently Out of Stock ❌ at Rs. {specific_product['price']:,.0f}. Would you like me to suggest some alternatives? 😊"
                 
                 return generate_fallback_response_from_list(results)
         
@@ -211,6 +290,9 @@ Response:"""
                     if pd.isna(description_value):
                         description_value = ''
                     
+                    # Get REAL-TIME stock
+                    real_stock = get_real_time_stock_for_chatbot(int(product['id']))
+                    
                     if similarity >= similarity_threshold:
                         results.append({
                             "id": int(product['id']),
@@ -219,7 +301,7 @@ Response:"""
                             "description": str(description_value),
                             "price": float(product['price']),
                             "purpose": str(purpose_value),
-                            "stock": int(product.get('stock', 0)),
+                            "stock": real_stock,
                             "similarity": round(similarity, 3)
                         })
             

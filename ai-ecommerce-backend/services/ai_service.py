@@ -158,6 +158,44 @@ def get_products_df():
     return _df
 
 
+# ============ NEW: REAL-TIME STOCK CHECK ============
+
+def get_real_time_product_details(product_id):
+    """
+    Fetch latest stock and image_url from database in real-time.
+    This ensures stock is always accurate even after purchases.
+    """
+    try:
+        from app import app
+        from models.product import Product
+        
+        with app.app_context():
+            product = Product.query.get(product_id)
+            if product:
+                return {
+                    "stock": product.stock or 0,
+                    "image_url": product.image_url or ""
+                }
+    except Exception as e:
+        logger.error(f"Failed to fetch real-time product details for {product_id}: {e}")
+    
+    return {"stock": 0, "image_url": ""}
+
+
+def get_real_time_stock(product_id):
+    """Get real-time stock for a single product"""
+    details = get_real_time_product_details(product_id)
+    return details["stock"]
+
+
+def get_real_time_image(product_id):
+    """Get real-time image_url for a single product"""
+    details = get_real_time_product_details(product_id)
+    return details["image_url"]
+
+
+# ============ EXISTING FUNCTIONS (UPDATED WITH REAL-TIME STOCK) ============
+
 def semantic_search(query, top_k=5):
     """Search for products similar to the query text"""
     if _model is None or _index is None or _df is None:
@@ -181,11 +219,10 @@ def semantic_search(query, top_k=5):
                 if pd.isna(description_value):
                     description_value = ''
                 
-                image_url = product.get('image_url', '')
-                if pd.isna(image_url):
-                    image_url = ''
-                
-                stock_value = int(product.get('stock', 0)) if not pd.isna(product.get('stock', 0)) else 0
+                # Get REAL-TIME stock from database
+                real_time = get_real_time_product_details(int(product['id']))
+                stock_value = real_time["stock"]
+                image_url = real_time["image_url"] or product.get('image_url', '')
                 
                 results.append({
                     "id": int(product['id']),
@@ -194,7 +231,7 @@ def semantic_search(query, top_k=5):
                     "description": str(description_value),
                     "price": float(product['price']),
                     "purpose": str(purpose_value),
-                    "stock": stock_value,
+                    "stock": stock_value,  # Real-time stock!
                     "image_url": str(image_url),
                     "similarity_score": float(1 / (1 + distances[0][position]))
                 })
@@ -235,11 +272,10 @@ def get_similar_products(product_id, top_k=4):
                 if pd.isna(description_value):
                     description_value = ''
                 
-                image_url = product.get('image_url', '')
-                if pd.isna(image_url):
-                    image_url = ''
-                
-                stock_value = int(product.get('stock', 0)) if not pd.isna(product.get('stock', 0)) else 0
+                # Get REAL-TIME stock from database
+                real_time = get_real_time_product_details(int(product['id']))
+                stock_value = real_time["stock"]
+                image_url = real_time["image_url"] or product.get('image_url', '')
                 
                 results.append({
                     "id": int(product['id']),
@@ -248,7 +284,7 @@ def get_similar_products(product_id, top_k=4):
                     "description": str(description_value),
                     "price": float(product['price']),
                     "purpose": str(purpose_value),
-                    "stock": stock_value,
+                    "stock": stock_value,  # Real-time stock!
                     "image_url": str(image_url)
                 })
         
@@ -279,11 +315,10 @@ def cold_start_recommendations(top_k=6):
             if pd.isna(description_value):
                 description_value = ''
             
-            image_url = product.get('image_url', '')
-            if pd.isna(image_url):
-                image_url = ''
-            
-            stock_value = int(product.get('stock', 0)) if not pd.isna(product.get('stock', 0)) else 0
+            # Get REAL-TIME stock from database
+            real_time = get_real_time_product_details(int(product['id']))
+            stock_value = real_time["stock"]
+            image_url = real_time["image_url"] or product.get('image_url', '')
             
             results.append({
                 "id": int(product['id']),
@@ -292,7 +327,7 @@ def cold_start_recommendations(top_k=6):
                 "description": str(description_value),
                 "price": float(product['price']),
                 "purpose": str(purpose_value),
-                "stock": stock_value,
+                "stock": stock_value,  # Real-time stock!
                 "image_url": str(image_url)
             })
         
@@ -476,11 +511,10 @@ def get_personalized_recommendations(user_id, top_k=6):
                 if pd.isna(description_value):
                     description_value = ''
                 
-                image_url = product.get('image_url', '')
-                if pd.isna(image_url):
-                    image_url = ''
-                
-                stock_value = int(product.get('stock', 0)) if not pd.isna(product.get('stock', 0)) else 0
+                # Get REAL-TIME stock from database
+                real_time = get_real_time_product_details(int(product['id']))
+                stock_value = real_time["stock"]
+                image_url = real_time["image_url"] or product.get('image_url', '')
                 
                 results.append({
                     "id": int(product['id']),
@@ -489,7 +523,7 @@ def get_personalized_recommendations(user_id, top_k=6):
                     "description": str(description_value),
                     "price": float(product['price']),
                     "purpose": str(purpose_value),
-                    "stock": stock_value,
+                    "stock": stock_value,  # Real-time stock!
                     "image_url": str(image_url),
                     "recommendation_score": round(candidate_scores[product_id], 4)
                 })
