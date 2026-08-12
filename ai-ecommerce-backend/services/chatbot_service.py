@@ -98,9 +98,10 @@ CRITICAL RULES - YOU MUST FOLLOW THESE:
 2. If the user asks for a SPECIFIC product (e.g., "GMMK Pro keyboard"):
    - Find that exact product if it exists
    - Return it even if it's out of stock
-3. If the user asks for a CATEGORY (e.g., "gaming keyboard", "wifi router"):
-   - Find all matching products
+3. If the user asks for a CATEGORY (e.g., "phones", "gaming keyboard", "wifi router"):
+   - Find ALL matching products from the list
    - Include their stock status
+   - DO NOT pick just one - return ALL that match
 4. If no products match, return: "No matching products found."
 5. DO NOT suggest "Wireless Headphones" when the user asks for a "keyboard" - they are different products!
 6. The list above is the ONLY source of products you can recommend.
@@ -109,20 +110,20 @@ CRITICAL RULES - YOU MUST FOLLOW THESE:
 
 Your task:
 1. UNDERSTAND what the user is looking for. Think about what they MEAN, not just exact words.
+   - "phone" or "phones" → ALL smartphone products (Iphone 17, Samsung S27 Ultra)
    - "keyboard" → keyboard products
    - "typing device" → keyboard products (same meaning!)
    - "gaming input" → keyboard, mouse, or gaming accessories
    - "mechanical keys" → mechanical keyboard
    - "something for coding" → keyboard, laptop, or monitor
-   - "phone" → smartphones
    - "handset" → smartphones (same meaning!)
    - "wireless earphones" → headphones or earbuds
    - "wifi router" → router products
 
-2. Find the products from the list above that BEST match.
-3. Return ONLY the matching products from the list.
+2. Find ALL products from the list above that match.
+3. Return ALL matching products from the list.
 
-Return ONLY the products that match, formatted like this:
+Return ALL products that match, formatted like this for EACH product:
 Product Name: [name]
 Category: [category]
 Price: [price]
@@ -135,7 +136,9 @@ If no products match, return: "No matching products found."
 REMEMBER: 
 - A keyboard is NOT headphones. Only return keyboards for keyboard queries.
 - A router is NOT headphones. Only return routers for router queries.
-- Be honest about stock status."""
+- For "phones", return ALL phones available.
+- Be honest about stock status.
+- LIST ALL MATCHING PRODUCTS, NOT JUST ONE!"""
 
     try:
         response = ollama.generate(model=LLM_MODEL, prompt=prompt)
@@ -177,37 +180,27 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
 
 The user asked: "{user_query}"
 
-Here are the EXACT matching products from our store:
+Here are ALL the matching products from our store:
 {llm_result}
 
 CRITICAL RULES - YOU MUST FOLLOW THESE:
-1. ALWAYS mention the product the user asked for if it's in the list above.
-2. If the user asked for a SPECIFIC product (like "GMMK Pro keyboard") and it's OUT OF STOCK:
-   - Clearly say: "The GMMK Pro keyboard is currently Out of Stock ❌"
-   - Then say: "Would you like me to suggest some alternatives?"
-   - ONLY suggest alternatives from the list above
-   - DO NOT pretend the headphones are a keyboard replacement
-3. If the user asks for a CATEGORY (like "gaming keyboard", "wifi router") and the product is OUT OF STOCK:
-   - Say it's out of stock
-   - Suggest other products from the same category if available
-   - If no other products in that category, suggest other categories
-4. ONLY recommend products from the list above. NEVER invent products.
-5. NEVER mention products like "TP-Link Archer AX20" or any other product not in the list.
-6. If a product is out of stock, say so clearly with "Out of Stock ❌".
-7. If a product is in stock, say "In Stock ✅".
-8. If there are NO in-stock products that match, politely say so and offer to help with other products.
-9. If you're unsure about a product, don't mention it.
-10. Only recommend products that actually exist in the list above.
+1. LIST ALL matching products from the list above. Do NOT pick just one.
+2. If there are multiple products, mention each one with its price and stock status.
+3. If the user asks for a category (like "phones"), list ALL phones available.
+4. If the user asks for a feature (like "RGB lighting"), list ALL products with that feature.
+5. For each product, include: name, price, and stock status (In Stock ✅ or Out of Stock ❌).
+6. If a product is out of stock, say so clearly.
+7. If a product is in stock, say so clearly.
+8. ONLY recommend products from the list above. NEVER invent products.
+9. NEVER mention products like "TP-Link Archer AX20" or any other product not in the list.
 
 Generate a natural, conversational response:
 1. Be friendly and helpful
-2. Mention the best matching product first
-3. Include price and stock status
-4. Be honest about stock status
-5. If the specific product is out of stock, say so clearly
-6. Offer alternatives ONLY if the user wants them
-7. Keep it concise (2-4 sentences)
-8. Use emojis occasionally
+2. Start by acknowledging what the user is looking for
+3. List ALL matching products with their price and stock status
+4. If there are multiple options, help the user decide by highlighting differences
+5. Keep it concise (3-5 sentences)
+6. Use emojis occasionally
 
 Response:"""
                 
@@ -318,7 +311,7 @@ Response:"""
 
 
 def generate_fallback_response_from_list(products):
-    """Generate fallback response from product list"""
+    """Generate fallback response from product list - lists ALL products"""
     if len(products) == 1:
         p = products[0]
         stock_status = "In Stock" if p.get('stock', 0) > 0 else "Out of Stock"
