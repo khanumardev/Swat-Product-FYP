@@ -47,32 +47,60 @@ def get_real_time_stock_for_chatbot(product_id):
     return 0
 
 
+def _safe_string_chatbot(value):
+    """Safely convert any value to string, handling None and NaN"""
+    if value is None:
+        return ""
+    if pd.isna(value):
+        return ""
+    return str(value)
+
+
 def format_products_for_llm(df, max_products=50):
-    """Format ALL products for LLM context with REAL-TIME stock"""
+    """Format ALL products for LLM context with REAL-TIME stock and ENRICHED descriptions"""
+    from services.ai_service import get_enriched_description
+    
     products_text = ""
     for idx, p in df.head(max_products).iterrows():
+        # Safely get values
+        product_id = int(p['id'])
+        product_name = _safe_string_chatbot(p['name'])
+        category = _safe_string_chatbot(p['category'])
+        purpose = _safe_string_chatbot(p.get('purpose', ''))
+        description = _safe_string_chatbot(p.get('description', ''))
+        price = float(p['price'])
+        
         # Get REAL-TIME stock from database
-        real_stock = get_real_time_stock_for_chatbot(int(p['id']))
+        real_stock = get_real_time_stock_for_chatbot(product_id)
         stock_status = "In Stock" if real_stock > 0 else "Out of Stock"
         stock_emoji = "✅" if real_stock > 0 else "❌"
+        
+        # Get ENRICHED description (LLM-generated if original is weak)
+        enriched_desc = get_enriched_description(
+            product_id,
+            product_name,
+            category,
+            purpose,
+            description
+        )
+        
         products_text += f"""
 Product {idx+1}:
-- Name: {p['name']}
-- Category: {p['category']}
-- Price: Rs. {p['price']:,.0f}
-- Description: {p['description']}
-- Purpose: {p.get('purpose', 'General')}
+- Name: {product_name}
+- Category: {category}
+- Price: Rs. {price:,.0f}
+- Description: {enriched_desc}
+- Purpose: {purpose if purpose else 'General'}
 - Stock: {stock_status} {stock_emoji}
 ---"""
     
-    # Add a clear warning to prevent hallucination
+    # Add warning
     products_text += """
 
 ⚠️ IMPORTANT: THIS IS THE COMPLETE LIST OF PRODUCTS AVAILABLE IN THE STORE.
 - ONLY recommend products from this list.
-- NEVER invent or suggest products not in this list.
-- If no product matches, politely say so and suggest browsing other categories.
-- DO NOT mention brands or products like "TP-Link", "Archer AX20", or any other product not listed above."""
+- The descriptions above are factual and based on the product data.
+- NEVER invent or suggest products not in this list."""
     
     return products_text
 

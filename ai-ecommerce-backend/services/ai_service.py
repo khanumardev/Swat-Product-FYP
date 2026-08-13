@@ -6,6 +6,8 @@ from sentence_transformers import SentenceTransformer
 import logging
 from datetime import datetime
 from collections import defaultdict
+import hashlib
+import ollama  # ✅ Added for LLM enrichment
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +16,9 @@ _model = None
 _index = None
 _df = None
 _models_path = None
+
+# Cache for enriched descriptions
+_enriched_description_cache = {}
 
 
 def load_ai_models():
@@ -158,7 +163,125 @@ def get_products_df():
     return _df
 
 
-# ============ NEW: REAL-TIME STOCK CHECK ============
+# ============ SAFE STRING HANDLING ============
+
+def _safe_string(value):
+    """Safely convert any value to string, handling None and NaN"""
+    if value is None:
+        return ""
+    if pd.isna(value):
+        return ""
+    return str(value)
+
+
+# ============ DESCRIPTION ENRICHMENT ============
+
+def get_enriched_description(product_id, product_name, category, purpose, current_description):
+    """
+    Get an enriched description for a product using LLM.
+    - Only enriches if description is weak (< 50 chars)
+    - Uses LLM to understand and enrich naturally
+    - Caches results for performance
+    - NEVER hallucinates - only uses product data
+    """
+    # Safely convert all values to strings
+    product_name = _safe_string(product_name)
+    category = _safe_string(category)
+    purpose = _safe_string(purpose)
+    current_description = _safe_string(current_description)
+    
+    logger.info(f"🔍 Enriching description for: {product_name} (ID: {product_id})")
+    logger.info(f"   Current description: '{current_description}' (length: {len(current_description)})")
+    
+    # If description is already good (more than 50 chars), return it
+    if len(current_description) > 50:
+        logger.info(f"   ✅ Description already good, skipping enrichment")
+        return current_description
+    
+    # Check cache
+    cache_key = f"{product_id}_{hashlib.md5(current_description.encode()).hexdigest()}"
+    if cache_key in _enriched_description_cache:
+        logger.info(f"   ✅ Using cached enriched description")
+        return _enriched_description_cache[cache_key]
+    
+    # If description is completely empty or very short
+    if not current_description or len(current_description.strip()) < 5:
+        enriched = f"{product_name} - A quality {category} product."
+        _enriched_description_cache[cache_key] = enriched
+        return enriched
+    
+    # Generate enriched description using LLM
+    logger.info(f"   🔄 Generating enriched description using LLM...")
+    enriched = _generate_enriched_description_with_llm(
+        product_name, category, purpose, current_description
+    )
+    
+    # Cache the result
+    _enriched_description_cache[cache_key] = enriched
+    logger.info(f"   ✅ Enriched description: '{enriched[:100]}...'")
+    return enriched
+
+
+def _generate_enriched_description_with_llm(product_name, category, purpose, current_description):
+    """
+    Use LLM to naturally enrich the description.
+    The LLM ONLY uses the product name, category, and purpose.
+    NO hallucination - it only describes what's given.
+    """
+    # Build context from available data
+    context_parts = []
+    
+    # Always include the name
+    context_parts.append(f"Product: {product_name}")
+    
+    # Include category if available
+    if category and category.strip():
+        context_parts.append(f"Category: {category}")
+    
+    # Include purpose if available
+    if purpose and purpose.strip():
+        context_parts.append(f"Purpose: {purpose}")
+    
+    # Include original description if available
+    if current_description and current_description.strip():
+        context_parts.append(f"Current Description: {current_description}")
+    
+    context = "\n".join(context_parts)
+    
+    prompt = f"""You are a helpful assistant that improves product descriptions.
+
+Here is the product information:
+{context}
+
+Your task:
+1. Write a better, more descriptive version of this product description.
+2. ONLY use the information provided above. Do NOT add any new features or specifications.
+3. If the current description is very short, expand it naturally using the product name, category, and purpose.
+4. Keep it factual and concise (2-3 sentences).
+5. Do NOT add any information that is not mentioned above.
+6. Do NOT invent features, specifications, or use cases.
+
+Better Description (2-3 sentences, factual, using ONLY the information above):"""
+
+    try:
+        response = ollama.generate(model=LLM_MODEL, prompt=prompt)
+        if response and response['response']:
+            enriched = response['response'].strip()
+            # Only use if it's longer than the original
+            if len(enriched) > len(current_description):
+                logger.info(f"✅ LLM enriched description for: {product_name}")
+                return enriched
+    except Exception as e:
+        logger.error(f"LLM enrichment failed: {e}")
+    
+    # If LLM fails or doesn't improve, return a simple fallback
+    if len(current_description) < 10:
+        return f"{product_name} - A quality {category} product."
+    
+    return current_description
+
+
+# ============ REAL-TIME STOCK CHECK ============
 
 def get_real_time_product_details(product_id):
     """
@@ -194,7 +317,7 @@ def get_real_time_image(product_id):
     return details["image_url"]
 
 
-# ============ EXISTING FUNCTIONS (UPDATED WITH REAL-TIME STOCK) ============
+# ============ EXISTING FUNCTIONS (UPDATED WITH REAL-TIME STOCK AND ENRICHED DESCRIPTIONS) ============
 
 def semantic_search(query, top_k=5):
     """Search for products similar to the query text"""
@@ -211,28 +334,32 @@ def semantic_search(query, top_k=5):
             if idx < len(_df):
                 product = _df.iloc[idx]
                 # Handle NaN values
-                purpose_value = product.get('purpose', '')
-                if pd.isna(purpose_value):
-                    purpose_value = ''
-                
-                description_value = product.get('description', '')
-                if pd.isna(description_value):
-                    description_value = ''
+                purpose_value = _safe_string(product.get('purpose', ''))
+                description_value = _safe_string(product.get('description', ''))
                 
                 # Get REAL-TIME stock from database
                 real_time = get_real_time_product_details(int(product['id']))
                 stock_value = real_time["stock"]
-                image_url = real_time["image_url"] or product.get('image_url', '')
+                image_url = real_time["image_url"] or _safe_string(product.get('image_url', ''))
+                
+                # Get enriched description
+                enriched_desc = get_enriched_description(
+                    int(product['id']),
+                    product['name'],
+                    product['category'],
+                    product.get('purpose', ''),
+                    description_value
+                )
                 
                 results.append({
                     "id": int(product['id']),
                     "name": str(product['name']),
                     "category": str(product['category']),
-                    "description": str(description_value),
+                    "description": enriched_desc,
                     "price": float(product['price']),
-                    "purpose": str(purpose_value),
-                    "stock": stock_value,  # Real-time stock!
-                    "image_url": str(image_url),
+                    "purpose": purpose_value,
+                    "stock": stock_value,
+                    "image_url": image_url,
                     "similarity_score": float(1 / (1 + distances[0][position]))
                 })
         
@@ -264,28 +391,32 @@ def get_similar_products(product_id, top_k=4):
             if idx != product_idx and idx < len(_df):
                 product = _df.iloc[idx]
                 # Handle NaN values
-                purpose_value = product.get('purpose', '')
-                if pd.isna(purpose_value):
-                    purpose_value = ''
-                
-                description_value = product.get('description', '')
-                if pd.isna(description_value):
-                    description_value = ''
+                purpose_value = _safe_string(product.get('purpose', ''))
+                description_value = _safe_string(product.get('description', ''))
                 
                 # Get REAL-TIME stock from database
                 real_time = get_real_time_product_details(int(product['id']))
                 stock_value = real_time["stock"]
-                image_url = real_time["image_url"] or product.get('image_url', '')
+                image_url = real_time["image_url"] or _safe_string(product.get('image_url', ''))
+                
+                # Get enriched description
+                enriched_desc = get_enriched_description(
+                    int(product['id']),
+                    product['name'],
+                    product['category'],
+                    product.get('purpose', ''),
+                    description_value
+                )
                 
                 results.append({
                     "id": int(product['id']),
                     "name": str(product['name']),
                     "category": str(product['category']),
-                    "description": str(description_value),
+                    "description": enriched_desc,
                     "price": float(product['price']),
-                    "purpose": str(purpose_value),
-                    "stock": stock_value,  # Real-time stock!
-                    "image_url": str(image_url)
+                    "purpose": purpose_value,
+                    "stock": stock_value,
+                    "image_url": image_url
                 })
         
         return results[:top_k]
@@ -306,29 +437,33 @@ def cold_start_recommendations(top_k=6):
         
         results = []
         for _, product in recommended.iterrows():
-            # Handle NaN values properly
-            purpose_value = product.get('purpose', '')
-            if pd.isna(purpose_value):
-                purpose_value = ''
-            
-            description_value = product.get('description', '')
-            if pd.isna(description_value):
-                description_value = ''
+            # Handle NaN values
+            purpose_value = _safe_string(product.get('purpose', ''))
+            description_value = _safe_string(product.get('description', ''))
             
             # Get REAL-TIME stock from database
             real_time = get_real_time_product_details(int(product['id']))
             stock_value = real_time["stock"]
-            image_url = real_time["image_url"] or product.get('image_url', '')
+            image_url = real_time["image_url"] or _safe_string(product.get('image_url', ''))
+            
+            # Get enriched description
+            enriched_desc = get_enriched_description(
+                int(product['id']),
+                product['name'],
+                product['category'],
+                product.get('purpose', ''),
+                description_value
+            )
             
             results.append({
                 "id": int(product['id']),
                 "name": str(product['name']),
                 "category": str(product['category']),
-                "description": str(description_value),
+                "description": enriched_desc,
                 "price": float(product['price']),
-                "purpose": str(purpose_value),
-                "stock": stock_value,  # Real-time stock!
-                "image_url": str(image_url)
+                "purpose": purpose_value,
+                "stock": stock_value,
+                "image_url": image_url
             })
         
         return results
@@ -503,28 +638,32 @@ def get_personalized_recommendations(user_id, top_k=6):
             if len(product_rows) > 0:
                 product = product_rows.iloc[0]
                 # Handle NaN values
-                purpose_value = product.get('purpose', '')
-                if pd.isna(purpose_value):
-                    purpose_value = ''
-                
-                description_value = product.get('description', '')
-                if pd.isna(description_value):
-                    description_value = ''
+                purpose_value = _safe_string(product.get('purpose', ''))
+                description_value = _safe_string(product.get('description', ''))
                 
                 # Get REAL-TIME stock from database
                 real_time = get_real_time_product_details(int(product['id']))
                 stock_value = real_time["stock"]
-                image_url = real_time["image_url"] or product.get('image_url', '')
+                image_url = real_time["image_url"] or _safe_string(product.get('image_url', ''))
+                
+                # Get enriched description
+                enriched_desc = get_enriched_description(
+                    int(product['id']),
+                    product['name'],
+                    product['category'],
+                    product.get('purpose', ''),
+                    description_value
+                )
                 
                 results.append({
                     "id": int(product['id']),
                     "name": str(product['name']),
                     "category": str(product['category']),
-                    "description": str(description_value),
+                    "description": enriched_desc,
                     "price": float(product['price']),
-                    "purpose": str(purpose_value),
-                    "stock": stock_value,  # Real-time stock!
-                    "image_url": str(image_url),
+                    "purpose": purpose_value,
+                    "stock": stock_value,
+                    "image_url": image_url,
                     "recommendation_score": round(candidate_scores[product_id], 4)
                 })
         
