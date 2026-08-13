@@ -7,9 +7,12 @@ import logging
 from datetime import datetime
 from collections import defaultdict
 import hashlib
-import ollama  # ✅ Added for LLM enrichment
+import ollama
 
 logger = logging.getLogger(__name__)
+
+# ============ LLM CONFIGURATION ============
+LLM_MODEL = "llama3.2:3b"
 
 # Global variables to store loaded models
 _model = None
