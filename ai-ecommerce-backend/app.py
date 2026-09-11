@@ -1,3 +1,7 @@
+import os
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_migrate import Migrate
