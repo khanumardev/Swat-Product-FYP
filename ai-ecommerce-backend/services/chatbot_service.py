@@ -97,10 +97,17 @@ Product {idx+1}:
     # Add warning
     products_text += """
 
-⚠️ IMPORTANT: THIS IS THE COMPLETE LIST OF PRODUCTS AVAILABLE IN THE STORE.
-- ONLY recommend products from this list.
-- The descriptions above are factual and based on the product data.
-- NEVER invent or suggest products not in this list."""
+⚠️⚠️⚠️ CRITICAL WARNING ⚠️⚠️⚠️
+THIS IS THE COMPLETE AND EXHAUSTIVE LIST OF PRODUCTS IN THE STORE.
+- There are NO OTHER products in this store.
+- DO NOT invent, make up, or imagine any product that is not in this list.
+- DO NOT use product names like "AudioMaster", "SoundWave", "TP-Link", "Archer AX20", or any other brand not listed above.
+- If the user asks about a category and only ONE product exists, recommend ONLY that ONE product.
+- If you mention a product that is not in this list, you are HALLUCINATING and this is STRICTLY FORBIDDEN.
+- If you are unsure whether a product exists, say "I don't have that product in my store."
+- ONLY recommend products from the list above.
+- DO NOT list the SAME product TWICE. Each product should appear ONLY ONCE in your response.
+- If you mention a product, do not mention it again as a "top pick" or "alternative" if it was already listed."""
     
     return products_text
 
@@ -126,15 +133,16 @@ CRITICAL RULES - YOU MUST FOLLOW THESE:
 2. If the user asks for a SPECIFIC product (e.g., "GMMK Pro keyboard"):
    - Find that exact product if it exists
    - Return it even if it's out of stock
-3. If the user asks for a CATEGORY (e.g., "phones", "gaming keyboard", "wifi router"):
+3. If the user asks for a CATEGORY (e.g., "phones", "gaming keyboard", "wifi router", "wireless headphones"):
    - Find ALL matching products from the list
    - Include their stock status
    - DO NOT pick just one - return ALL that match
+   - DO NOT INVENT additional products to make the list look longer!
 4. If no products match, return: "No matching products found."
-5. DO NOT suggest "Wireless Headphones" when the user asks for a "keyboard" - they are different products!
-6. The list above is the ONLY source of products you can recommend.
-7. If you see a product is "Out of Stock ❌", mention that clearly.
-8. If there are NO matching products, say so honestly.
+5. The list above is the ONLY source of products you can recommend.
+6. If you see a product is "Out of Stock ❌", mention that clearly.
+7. If there are NO matching products, say so honestly.
+8. DO NOT list the SAME product TWICE. Each product should appear only ONCE.
 
 Your task:
 1. UNDERSTAND what the user is looking for. Think about what they MEAN, not just exact words.
@@ -147,9 +155,11 @@ Your task:
    - "handset" → smartphones (same meaning!)
    - "wireless earphones" → headphones or earbuds
    - "wifi router" → router products
+   - "wireless headphones" → ONLY products named "Wireless Headphones"
 
 2. Find ALL products from the list above that match.
 3. Return ALL matching products from the list.
+4. Each product should appear ONLY ONCE in your response.
 
 Return ALL products that match, formatted like this for EACH product:
 Product Name: [name]
@@ -166,7 +176,10 @@ REMEMBER:
 - A router is NOT headphones. Only return routers for router queries.
 - For "phones", return ALL phones available.
 - Be honest about stock status.
-- LIST ALL MATCHING PRODUCTS, NOT JUST ONE!"""
+- LIST ALL MATCHING PRODUCTS, NOT JUST ONE!
+- If only ONE product matches, return ONLY that ONE product.
+- DO NOT LIST THE SAME PRODUCT TWICE!
+- DO NOT INVENT PRODUCTS that don't exist in the list above!"""
 
     try:
         response = ollama.generate(model=LLM_MODEL, prompt=prompt)
@@ -208,7 +221,7 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
 
 The user asked: "{user_query}"
 
-Here are ALL the matching products from our store:
+Here are ALL the matching products from our store (THIS IS THE COMPLETE LIST):
 {llm_result}
 
 CRITICAL RULES - YOU MUST FOLLOW THESE:
@@ -220,15 +233,20 @@ CRITICAL RULES - YOU MUST FOLLOW THESE:
 6. If a product is out of stock, say so clearly.
 7. If a product is in stock, say so clearly.
 8. ONLY recommend products from the list above. NEVER invent products.
-9. NEVER mention products like "TP-Link Archer AX20" or any other product not in the list.
+9. NEVER mention products like "AudioMaster", "SoundWave", "TP-Link Archer AX20", or any other product not in the list.
+10. If the list above shows only ONE product, recommend ONLY that ONE product. DO NOT invent additional products.
+11. If the user asks about a category and no products match, say "I don't have that product in my store."
+12. DO NOT list the SAME product TWICE. Each product should appear only ONCE in your response.
+13. If a product is already mentioned, do not mention it again as a "top pick" or "alternative" if it was already listed.
 
 Generate a natural, conversational response:
 1. Be friendly and helpful
 2. Start by acknowledging what the user is looking for
 3. List ALL matching products with their price and stock status
 4. If there are multiple options, help the user decide by highlighting differences
-5. Keep it concise (3-5 sentences)
-6. Use emojis occasionally
+5. If there's only ONE product, mention just that ONE product
+6. Keep it concise (3-5 sentences)
+7. Use emojis occasionally
 
 Response:"""
                 
