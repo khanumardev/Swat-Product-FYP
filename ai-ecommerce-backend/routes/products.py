@@ -43,7 +43,6 @@ def trigger_ai_retraining():
 
 @products_bp.route("/", methods=["GET"])
 def get_products():
-
     category = (request.args.get("category") or "").strip()
     purpose = (request.args.get("purpose") or "").strip()
 
@@ -64,7 +63,6 @@ def get_products():
 
 @products_bp.route("/<int:product_id>", methods=["GET"])
 def get_product(product_id):
-
     product = Product.query.get(product_id)
     if not product:
         return jsonify({"error": "Product not found."}), 404
@@ -74,7 +72,6 @@ def get_product(product_id):
 @products_bp.route("/", methods=["POST"])
 @admin_required
 def create_product(current_user_id):
-
     data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Request body must be JSON."}), 400
@@ -120,10 +117,7 @@ def create_product(current_user_id):
     try:
         db.session.add(product)
         db.session.commit()
-        
-        # Trigger AI retraining in background
         trigger_ai_retraining()
-        
     except SQLAlchemyError:
         db.session.rollback()
         return jsonify({"error": "Could not create product. Please try again."}), 500
@@ -134,7 +128,6 @@ def create_product(current_user_id):
 @products_bp.route("/<int:product_id>", methods=["PUT"])
 @admin_required
 def update_product(product_id, current_user_id):
-
     product = Product.query.get(product_id)
     if not product:
         return jsonify({"error": "Product not found."}), 404
@@ -194,10 +187,7 @@ def update_product(product_id, current_user_id):
 
     try:
         db.session.commit()
-        
-        # Trigger AI retraining in background
         trigger_ai_retraining()
-        
     except SQLAlchemyError:
         db.session.rollback()
         return jsonify({"error": "Could not update product. Please try again."}), 500
@@ -205,44 +195,132 @@ def update_product(product_id, current_user_id):
     return jsonify({"product": product.to_dict()}), 200
 
 
+# ============ NEW: PRE-CHECK DELETE DEPENDENCIES ============
+
+@products_bp.route("/<int:product_id>/delete-check", methods=["GET"])
+@admin_required
+def check_delete_dependencies(product_id, current_user_id):
+    """
+    Check what's blocking product deletion.
+    Returns counts of dependencies so admin can confirm.
+    """
+    from models.cart import Cart
+    from models.wishlist import Wishlist
+    from models.order import OrderItem
+    from models.rating import Rating
+    from models.comment import Comment
+    
+    product = Product.query.get(product_id)
+    if not product:
+        return jsonify({"error": "Product not found."}), 404
+    
+    # Count dependencies
+    cart_count = Cart.query.filter_by(product_id=product_id).count()
+    wishlist_count = Wishlist.query.filter_by(product_id=product_id).count()
+    order_count = OrderItem.query.filter_by(product_id=product_id).count()
+    rating_count = Rating.query.filter_by(product_id=product_id).count()
+    comment_count = Comment.query.filter_by(product_id=product_id).count()
+    
+    # Total dependencies
+    total_deps = cart_count + wishlist_count + order_count + rating_count + comment_count
+    
+    # Block if product is in orders
+    blocked = order_count > 0
+    
+    return jsonify({
+        "product_id": product_id,
+        "product_name": product.name,
+        "blocked": blocked,
+        "block_reason": "This product has been ordered by customers. Purchase history must be preserved." if blocked else None,
+        "dependencies": {
+            "cart_items": cart_count,
+            "wishlist_items": wishlist_count,
+            "order_items": order_count,
+            "ratings": rating_count,
+            "comments": comment_count
+        },
+        "total_dependencies": total_deps,
+        "can_delete": not blocked
+    }), 200
+
+
+# ============ DELETE WITH FORCE OPTION ============
+
 @products_bp.route("/<int:product_id>", methods=["DELETE"])
 @admin_required
 def delete_product(product_id, current_user_id):
+    """Delete a product after explicit confirmation of all dependencies."""
+    from models.cart import Cart
+    from models.wishlist import Wishlist
+    from models.order import OrderItem
+    from models.rating import Rating
+    from models.comment import Comment
 
     product = Product.query.get(product_id)
     if not product:
         return jsonify({"error": "Product not found."}), 404
 
+    product_name = product.name
+    force = _parse_bool(request.args.get("force", False))
+
     try:
-        from models.cart import Cart
-        Cart.query.filter_by(product_id=product_id).delete()
-        
-        from models.wishlist import Wishlist
-        Wishlist.query.filter_by(product_id=product_id).delete()
-        
-        from models.order import OrderItem
-        OrderItem.query.filter_by(product_id=product_id).delete()
-        
+        dependencies = {
+            "orders": OrderItem.query.filter_by(product_id=product_id).count(),
+            "cart_items": Cart.query.filter_by(product_id=product_id).count(),
+            "wishlist_items": Wishlist.query.filter_by(product_id=product_id).count(),
+            "ratings": Rating.query.filter_by(product_id=product_id).count(),
+            "comments": Comment.query.filter_by(product_id=product_id).count(),
+        }
+        total_deps = sum(dependencies.values())
+
+        if total_deps > 0 and not force:
+            return jsonify({
+                "error": f"Product '{product_name}' has {total_deps} dependencies.",
+                "requires_confirmation": True,
+                "product_id": product_id,
+                "product_name": product_name,
+                "dependencies": dependencies,
+                "total_dependencies": total_deps,
+                "hint": "Call with ?force=true to delete everything."
+            }), 409
+
+        OrderItem.query.filter_by(product_id=product_id).delete(synchronize_session=False)
+        Cart.query.filter_by(product_id=product_id).delete(synchronize_session=False)
+        Wishlist.query.filter_by(product_id=product_id).delete(synchronize_session=False)
+        Rating.query.filter_by(product_id=product_id).delete(synchronize_session=False)
+        Comment.query.filter_by(product_id=product_id).delete(synchronize_session=False)
+
         products_with_setup = Product.query.filter(
             Product.complete_setup_items.isnot(None)
         ).all()
-        
-        for p in products_with_setup:
-            if p.complete_setup_items:
-                original_items = p.complete_setup_items
-                filtered_items = [item for item in original_items if item.get('id') != product_id]
+        for setup_product in products_with_setup:
+            if setup_product.complete_setup_items:
+                original_items = setup_product.complete_setup_items
+                filtered_items = [
+                    item for item in original_items if item.get('id') != product_id
+                ]
                 if len(filtered_items) != len(original_items):
-                    p.complete_setup_items = filtered_items
-        
+                    setup_product.complete_setup_items = filtered_items
+
         db.session.delete(product)
         db.session.commit()
-        
-        # Trigger AI retraining in background
+
+        print(f"✅ Product '{product_name}' (ID: {product_id}) deleted successfully")
+        print(f"   Cleaned up: {dependencies}")
         trigger_ai_retraining()
-        
+
+        return jsonify({
+            "message": f"Product '{product_name}' deleted successfully.",
+            "deleted_product_id": product_id,
+            "cleaned_up": dependencies
+        }), 200
+
     except Exception as e:
         db.session.rollback()
-        print(f"Delete error: {str(e)}")
-        return jsonify({"error": "Could not delete product. Please try again."}), 500
-
-    return jsonify({"message": "Product deleted successfully."}), 200
+        print(f"❌ Delete error for product {product_id}: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({
+            "error": "Could not delete product. Please try again.",
+            "details": str(e)
+        }), 500

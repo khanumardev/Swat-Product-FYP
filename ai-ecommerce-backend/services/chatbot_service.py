@@ -61,9 +61,7 @@ def _safe_string_chatbot(value):
 def format_products_for_matching(df, max_products=50):
     """
     Format ALL products for LLM context with ORIGINAL descriptions (FAST - no enrichment).
-    Includes ALL anti-hallucination rules.
-    
-    Note: 'Product X:' prefix is used here ONLY for LLM matching purposes.
+    Includes ALL anti-hallucination rules + FEATURED marker for popularity queries.
     """
     products_text = ""
     for idx, p in df.head(max_products).iterrows():
@@ -74,10 +72,20 @@ def format_products_for_matching(df, max_products=50):
         description = _safe_string_chatbot(p.get('description', ''))
         price = float(p['price'])
         
+        # Get FEATURED status safely
+        featured_value = p.get('featured', False)
+        is_featured = False
+        try:
+            if pd.notna(featured_value):
+                is_featured = bool(featured_value)
+        except Exception:
+            is_featured = False
+        
         # Get REAL-TIME stock from database
         real_stock = get_real_time_stock_for_chatbot(product_id)
         stock_status = "In Stock" if real_stock > 0 else "Out of Stock"
         stock_emoji = "✅" if real_stock > 0 else "❌"
+        featured_marker = "⭐ FEATURED" if is_featured else ""
         
         products_text += f"""
 Product {idx+1}:
@@ -88,6 +96,7 @@ Product {idx+1}:
 - Description: {description}
 - Purpose: {purpose if purpose else 'General'}
 - Stock: {stock_status} {stock_emoji}
+- {featured_marker}
 ---"""
     
     # Add ALL anti-hallucination warnings
@@ -102,7 +111,11 @@ THIS IS THE COMPLETE AND EXHAUSTIVE LIST OF PRODUCTS IN THE STORE.
 - If you mention a product that is not in this list, you are HALLUCINATING and this is STRICTLY FORBIDDEN.
 - If you are unsure whether a product exists, say "I don't have that product in my store."
 - ONLY recommend products from the list above.
-- DO NOT list the SAME product TWICE. Each product should appear ONLY ONCE in your response."""
+- DO NOT list the SAME product TWICE. Each product should appear ONLY ONCE in your response.
+
+⭐ FEATURED PRODUCTS INFO ⭐
+- Products marked with "⭐ FEATURED" are the most popular/recommended products in the store.
+- When users ask about "popular", "featured", "best", "top", "trending", or "recommended" products, return these FEATURED products."""
     
     return products_text
 
@@ -113,8 +126,6 @@ def format_matched_products_with_enrichment(matched_products, df):
     """
     Format ONLY the matched products with ENRICHED descriptions.
     Lazy enrichment - only enriches 1-5 products instead of 15+.
-    
-    IMPORTANT: No 'Product X:' prefix here so LLM doesn't include it in the response.
     
     Args:
         matched_products: List of dicts with 'id' and 'name'
@@ -156,7 +167,7 @@ def format_matched_products_with_enrichment(matched_products, df):
             description
         )
         
-        # ✅ NO "Product X:" prefix - this prevents the LLM from including it
+        # NO "Product X:" prefix
         products_text += f"""
 - Name: {product_name}
 - Category: {category}
@@ -176,7 +187,7 @@ def find_matching_products(user_query, df):
     Step 1: Find matching products using FAST formatting (original descriptions).
     Returns list of dicts with 'id' and 'name' for VERIFIED matches.
     
-    Uses the SAME prompt as the original code to ensure accuracy.
+    Includes synonym understanding, category rules, and POPULARITY handling.
     """
     products_text = format_products_for_matching(df)
     
@@ -195,7 +206,6 @@ The user asked: "{user_query}"
     Description: It's a Queen size bed for newly married couples.
   The product name is "Bed" (NOT "Queen size bed").
 - The user should always see the EXACT name from the "Name:" field.
-- If you mention the product name anywhere, it MUST match the "Name:" field exactly.
 
 CRITICAL RULES - YOU MUST FOLLOW THESE:
 1. ONLY select products from the list above. NEVER invent products.
@@ -209,45 +219,71 @@ CRITICAL RULES - YOU MUST FOLLOW THESE:
    - DO NOT INVENT additional products to make the list look longer!
 4. If no products match, return: "No matching products found."
 5. The list above is the ONLY source of products you can recommend.
-6. If you see a product is "Out of Stock ❌", mention that clearly.
-7. If there are NO matching products, say so honestly.
-8. DO NOT list the SAME product TWICE. Each product should appear only ONCE.
+6. DO NOT list the SAME product TWICE. Each product should appear only ONCE.
+
+⚠️⚠️⚠️ SPECIAL CASE - POPULAR/FEATURED QUERIES ⚠️⚠️⚠️
+If the user asks about:
+- "popular" / "popular products" / "best sellers" / "trending"
+- "featured" / "recommended" / "top picks"
+- "what's popular" / "what do you recommend"
+- "best products" / "top products"
+- "what's hot" / "what's new"
+- ANY query about popularity or recommendations without specifying a category
+
+Then return ALL products marked with "⭐ FEATURED" from the list above.
+If no featured products exist, return the 5-6 most expensive products as popular.
+DO NOT invent any products.
+
+⚠️⚠️⚠️ CRITICAL - SYNONYM AND CATEGORY UNDERSTANDING ⚠️⚠️⚠️
+You MUST understand synonyms and related terms:
+- "phone" / "smartphone" / "handset" / "mobile" → Iphone 17, Samsung S27 Ultra
+- "gaming phone" / "phone for gaming" / "high-end phone" → Iphone 17
+- "furniture" → Table, Ergonomic Office Chair, Coffee Table
+- "office furniture" → Ergonomic Office Chair, Standing Desk
+- "keyboard" / "typing device" / "mechanical keys" → GMMK Pro Keyboard
+- "headphones" / "earphones" / "earbuds" / "wireless headphones" → Sony WH-1000XM5
+- "laptop" / "computer" / "notebook" / "pc" → Gaming Laptop ASUS ROG
+- "router" / "wifi" / "internet device" → PTCL Router
+- "mouse" / "wireless mouse" → Logitech MX Master 3S
+- "desk" / "table" → Standing Desk, Coffee Table
+- "chair" / "office chair" → Ergonomic Office Chair
+- "shawl" / "winter wear" → Traditional Swat Shawl
+- "coat" / "jacket" / "winter coat" → Embroidered Winter Coat
+- "shirt" / "top" / "casual shirt" → Premium Cotton Shirt
+- "clutch" / "bag" / "handbag" → Traditional Embroidered Clutch
+- "notebook" / "journal" / "diary" → Premium Leather Journal
+- "gift" / "present" → Shawl, Coat, Clutch, Notebook
+- "programming" / "coding" → Laptop, Keyboard, Mouse, Chair, Desk
+- "gaming" → Laptop, Headphones, Router, Chair, Keyboard
+
+⚠️⚠️⚠️ CRITICAL - DO NOT SUGGEST WRONG CATEGORIES ⚠️⚠️⚠️
+- If the user asks for "furniture", ONLY return products with category "home" or named "Table"/"Chair"/"Desk"
+- DO NOT suggest electronics for furniture queries
+- If no furniture exists, return "No matching products found."
+- If nothing matches, return "No matching products found." - DO NOT suggest random products
 
 Your task:
-1. UNDERSTAND what the user is looking for. Think about what they MEAN, not just exact words.
-   - "phone" or "phones" → ALL smartphone products (Iphone 17, Samsung S27 Ultra)
-   - "keyboard" → keyboard products
-   - "typing device" → keyboard products (same meaning!)
-   - "gaming input" → keyboard, mouse, or gaming accessories
-   - "mechanical keys" → mechanical keyboard
-   - "something for coding" or "programming" → laptop, keyboard, PC
-   - "BS computer science student" → laptop, keyboard, PC, headphones
-   - "furniture" → table, chair, bed (NOT laptop, phone, headphones)
-   - "office furniture" → chair, table (NOT electronics)
-   - "home office" → table, chair, router, laptop
-   - "handset" → smartphones (same meaning!)
-   - "wireless earphones" → headphones or earbuds
-   - "wifi router" → router products
-   - "wireless headphones" → ONLY products named "Wireless Headphones"
+1. UNDERSTAND what the user is looking for.
+2. For POPULARITY queries, return ALL FEATURED products (⭐ FEATURED).
+3. For CATEGORY queries, find ALL products in that category.
+4. For FEATURE queries, find ALL products with that feature.
+5. For SPECIFIC PRODUCT queries, find that exact product.
+6. If NOTHING matches, return "No matching products found."
 
-2. Find ALL products from the list above that match.
-3. For EACH matching product, return its NAME and ID in this exact format:
-   Name: [EXACT Name from the "Name:" field] | ID: [product id]
+For EACH matching product, return its NAME and ID in this exact format:
+Name: [EXACT Name from the "Name:" field] | ID: [product id]
 
 Example output:
-Name: Bed | ID: 5
-Name: Table | ID: 11
-Name: Home Chair | ID: 20
-
-⚠️ REMEMBER: Use the EXACT "Name:" field value. Do NOT use words from the description.
+Name: Gaming Laptop ASUS ROG Strix G16 | ID: 1
+Name: Wireless Bluetooth Headphones Sony WH-1000XM5 | ID: 2
 
 If no products match, return: "No matching products found."
 
 REMEMBER: 
+- For POPULARITY queries, return ALL ⭐ FEATURED products.
 - A keyboard is NOT headphones. Only return keyboards for keyboard queries.
 - A router is NOT headphones. Only return routers for router queries.
 - For "furniture", return table, chair, bed (NOT laptop, phone, headphones).
-- For "office furniture", return ONLY furniture items (NOT electronics).
 - LIST ALL MATCHING PRODUCTS, NOT JUST ONE!
 - If only ONE product matches, return ONLY that ONE product.
 - DO NOT LIST THE SAME PRODUCT TWICE!
@@ -269,26 +305,22 @@ REMEMBER:
         for line in result.split('\n'):
             line = line.strip()
             
-            # Pattern: Name: [name] | ID: [id]
             match = re.search(r'Name:\s*(.+?)\s*\|\s*ID:\s*(\d+)', line)
             if match:
                 returned_name = match.group(1).strip()
                 product_id = int(match.group(2))
                 
-                # VERIFY this ID exists in our DataFrame
                 if product_id in df['id'].values:
                     if product_id not in seen_ids:
-                        # Get the ACTUAL name from DataFrame (not from LLM)
                         actual_name = df[df['id'] == product_id].iloc[0]['name']
                         actual_name = _safe_string_chatbot(actual_name)
                         
-                        # Log if LLM used wrong name
                         if returned_name != actual_name:
                             logger.warning(f"⚠️ LLM used wrong name: '{returned_name}' instead of '{actual_name}' (ID: {product_id}). Using actual name.")
                         
                         matching_products.append({
                             "id": product_id,
-                            "name": actual_name  # ALWAYS use actual name from DataFrame!
+                            "name": actual_name
                         })
                         seen_ids.add(product_id)
                 else:
@@ -333,7 +365,6 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
             matched_products = find_matching_products(user_query, df)
             
             if not matched_products:
-                # No products found - return polite message
                 return "I couldn't find any products matching your query. Could you try different keywords?"
             
             # ====== STEP 2: Enrich ONLY matching products ======
@@ -363,18 +394,22 @@ CRITICAL RULES - YOU MUST FOLLOW THESE:
 12. DO NOT list the SAME product TWICE. Each product should appear only ONCE in your response.
 13. If a product is already mentioned, do not mention it again as a "top pick" or "alternative" if it was already listed.
 
+⚠️⚠️⚠️ CRITICAL - STAY ON TOPIC ⚠️⚠️⚠️
+- If the user asked for "furniture", ONLY mention furniture products from the list.
+- DO NOT suggest electronics, phones, or other unrelated products.
+- If the list above contains ONLY products that are NOT what the user asked for, say: "I don't have that product in my store."
+- DO NOT try to "help by suggesting something similar" if it's a completely different category.
+- Example: If user asks for furniture and only electronics are in the list, say "I don't have furniture in my store."
+
 ⚠️⚠️⚠️ CRITICAL RULE - PRODUCT NAMES ⚠️⚠️⚠️
 - When mentioning products, ALWAYS use the EXACT "Name" from the list above.
 - NEVER replace the product name with words from the description.
-- NEVER call "Bed" as "Queen size bed" even if the description says so.
-- The product name in your response MUST match the "Name" field exactly.
-- Example: If the product name is "Bed", you must say "Bed" not "Queen size bed".
 
 ⚠️⚠️⚠️ CRITICAL RULE - NO IDS OR PREFIXES ⚠️⚠️⚠️
 - NEVER mention product IDs in your response (e.g., "Product 6", "ID: 12", etc.)
 - NEVER use "Product X:" prefix when mentioning products.
 - ONLY use the product's Name when referring to it.
-- Example: Say "Wireless Headphones - Rs. 2,300 ✅ In Stock" NOT "Product 6: Wireless Headphones"
+- Example: Say "Wireless Headphones - Rs. 45,000 ✅ In Stock" NOT "Product 6: Wireless Headphones"
 - The user should NOT see any numeric IDs or "Product" prefixes.
 
 Generate a natural, conversational response:

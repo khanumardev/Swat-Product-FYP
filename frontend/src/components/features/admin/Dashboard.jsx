@@ -3,11 +3,12 @@ import { FaEdit, FaTrash, FaEye, FaStar } from 'react-icons/fa';
 import { useToast } from '../../../context/ToastContext';
 import { useConfirm } from '../../../context/ConfirmContext';
 import { useProducts } from '../../../context/ProductContext';
+import { fetchApi } from '../../../utils/api';
 
 const Dashboard = () => {
   const { showToast } = useToast();
   const { confirm } = useConfirm();
-  const { products, updateProduct, deleteProduct, toggleFeatured } = useProducts();
+  const { products, updateProduct, fetchProducts, toggleFeatured } = useProducts();
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({});
   const [deletingId, setDeletingId] = useState(null);
@@ -45,21 +46,55 @@ const Dashboard = () => {
   const handleDelete = async (productId) => {
     if (deletingId) return;
 
-    const userConfirmed = await confirm({
-      title: 'Delete Product',
-      message: 'Are you sure you want to delete this product? This action cannot be undone.',
-      confirmText: 'Yes, Delete',
-      type: 'danger'
-    });
-
-    if (!userConfirmed) return;
+    const product = products.find(p => p.id === productId);
+    if (!product) {
+      showToast({ type: 'error', message: 'Product not found' });
+      return;
+    }
 
     setDeletingId(productId);
     try {
-      await deleteProduct(productId);
+      const dependencyCheck = await fetchApi(`products/${productId}/delete-check`, {
+        method: 'GET'
+      });
+      const dependencies = dependencyCheck?.dependencies || {};
+      const message = [
+        `Delete "${product.name}"?`,
+        '',
+        'This product is referenced in:',
+        `- ${dependencies.order_items || dependencies.orders || 0} orders`,
+        `- ${dependencies.cart_items || 0} cart items`,
+        `- ${dependencies.wishlist_items || 0} wishlist items`,
+        `- ${dependencies.ratings || 0} ratings`,
+        `- ${dependencies.comments || 0} comments`,
+        '',
+        'Deleting will remove it from ALL these places.',
+        'This action CANNOT be undone.',
+        '',
+        'Continue?'
+      ].join('\n');
 
+      const userConfirmed = await confirm({
+        title: 'Delete Product',
+        message,
+        confirmText: 'Yes, Delete Everything',
+        cancelText: 'Cancel',
+        type: 'danger'
+      });
+
+      if (userConfirmed !== 'confirm') return;
+
+      await fetchApi(`products/${productId}?force=true`, { method: 'DELETE' });
+      showToast({
+        type: 'success',
+        message: `"${product.name}" and all references deleted successfully`
+      });
+      await fetchProducts();
     } catch (error) {
-      showToast({ type: 'error', message: error?.message || 'Could not delete product' });
+      showToast({
+        type: 'error',
+        message: error?.data?.details || error?.data?.error || error?.message || 'Could not delete product'
+      });
     } finally {
       setDeletingId(null);
     }
@@ -95,7 +130,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      
+
       <div className="bg-gray-800/50 rounded-2xl border border-gray-700/50 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -107,7 +142,7 @@ const Dashboard = () => {
                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-300">Stock</th>
                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-300">Featured</th>
                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-300">Actions</th>
-                </tr>
+              </tr>
             </thead>
             <tbody>
               {products.map(product => (
@@ -162,8 +197,8 @@ const Dashboard = () => {
                       onClick={() => handleToggleFeatured(product.id)}
                       disabled={togglingId === product.id}
                       className={`p-2 rounded transition-colors ${product.isFeatured
-                          ? 'bg-yellow-500/20 text-yellow-400'
-                          : 'bg-gray-700 text-gray-400 hover:bg-yellow-500/20 hover:text-yellow-400'
+                        ? 'bg-yellow-500/20 text-yellow-400'
+                        : 'bg-gray-700 text-gray-400 hover:bg-yellow-500/20 hover:text-yellow-400'
                         } ${togglingId === product.id ? 'opacity-50 cursor-wait' : ''}`}
                       title={product.isFeatured ? 'Remove from featured' : 'Mark as featured'}
                     >
