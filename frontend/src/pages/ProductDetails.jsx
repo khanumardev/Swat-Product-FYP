@@ -32,7 +32,7 @@ const ProductDetails = ({
   onBack
 }) => {
   const { addToCart, addingProductId, lineForProductId, items: cartItems, removeFromCart } = useCart();
-  const { products, getProductById } = useProducts();
+  const { products, getProductById, updateProductRating } = useProducts();
   const { showToast } = useToast();
   const { confirm } = useConfirm();
   const { isInWishlist, addToWishlist: addToWishlistApi, removeFromWishlist: removeFromWishlistApi } = useWishlist();
@@ -65,7 +65,7 @@ const ProductDetails = ({
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [selectedProduct]);
+  }, [selectedProduct?.id]);
 
   useEffect(() => {
     if (selectedProduct) {
@@ -111,7 +111,7 @@ const ProductDetails = ({
         loadUser();
       }
     }
-  }, [selectedProduct]);
+  }, [selectedProduct?.id]);
   const loadComments = async (productId) => {
     try {
       setLoadingComments(true);
@@ -135,6 +135,10 @@ const ProductDetails = ({
       if (response.ok) {
         const data = await response.json();
         setRatingStats(data);
+        updateProductRating(productId, {
+          rating: data.star_rating,
+          ratingCount: data.total_votes,
+        });
       }
     } catch (err) {
       console.error('Failed to load rating stats:', err);
@@ -244,6 +248,10 @@ const ProductDetails = ({
           const data = await response.json();
           setRatingStats(data.stats);
           setUserVote(null);
+          updateProductRating(selectedProduct.id, {
+            rating: data.stats.star_rating,
+            ratingCount: data.stats.total_votes,
+          });
           showToast({ type: 'success', message: 'Vote removed!' });
         } else {
           const error = await response.json();
@@ -270,6 +278,10 @@ const ProductDetails = ({
         const data = await response.json();
         setRatingStats(data.stats);
         setUserVote(voteValue);
+        updateProductRating(selectedProduct.id, {
+          rating: data.stats.star_rating,
+          ratingCount: data.stats.total_votes,
+        });
         showToast({ type: 'success', message: data.message });
       } else {
         const error = await response.json();

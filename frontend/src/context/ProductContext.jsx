@@ -20,8 +20,13 @@ const normalizeProduct = (p) => {
     featured,
     isFeatured: featured,
     brand: p?.brand || '',
-    rating: typeof p?.rating === 'number' ? p.rating : 0,
-    ratingCount: typeof p?.ratingCount === 'number' ? p.ratingCount : 0,
+    rating: typeof p?.rating === 'number' ? p.rating : Number(p?.rating || 0),
+    ratingCount:
+      typeof p?.ratingCount === 'number'
+        ? p.ratingCount
+        : typeof p?.rating_count === 'number'
+          ? p.rating_count
+          : Number(p?.ratingCount ?? p?.rating_count ?? 0),
     tags: Array.isArray(p?.tags) ? p.tags : [],
 
     completeSetupItems: Array.isArray(p?.complete_setup_items) ? p.complete_setup_items : [],
@@ -166,6 +171,20 @@ export const ProductProvider = ({ children }) => {
     return products.find((p) => String(p.id) === String(productId));
   }, [products]);
 
+  const updateProductRating = useCallback((productId, { rating, ratingCount }) => {
+    setProducts((prev) =>
+      prev.map((p) =>
+        String(p.id) === String(productId)
+          ? {
+              ...p,
+              rating: typeof rating === 'number' ? rating : p.rating,
+              ratingCount: typeof ratingCount === 'number' ? ratingCount : p.ratingCount,
+            }
+          : p
+      )
+    );
+  }, []);
+
 
   const addCompleteSetupItem = useCallback(async (productId, setupItem) => {
 
@@ -245,6 +264,7 @@ export const ProductProvider = ({ children }) => {
     deleteProduct,
     toggleFeatured,
     getProductById,
+    updateProductRating,
     getFeaturedProducts: () => featuredProducts,
     addCompleteSetupItem,
     removeCompleteSetupItem,
