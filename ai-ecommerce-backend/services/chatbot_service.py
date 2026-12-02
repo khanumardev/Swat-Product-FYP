@@ -10,8 +10,6 @@ import ollama
 logger = logging.getLogger(__name__)
 
 
-# ============ LLM CONFIGURATION ============
-
 LLM_MODEL = "llama3.2:3b"
 USE_LLM = True
 

@@ -140,7 +140,7 @@ const Chatbot = () => {
 
     const userInput = input;
     const sessionId = currentSessionId;
-    
+
     // Add user message to UI immediately
     setMessages(prev => [...prev, { text: userInput, isBot: false }]);
     setInput('');
@@ -154,7 +154,7 @@ const Chatbot = () => {
           'Content-Type': 'application/json',
           ...(token && { 'Authorization': `Bearer ${token}` })
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           query: userInput,
           session_id: sessionId,
           top_k: 3,
@@ -168,16 +168,16 @@ const Chatbot = () => {
         // Refresh sessions list to update titles
         fetchSessions();
       } else {
-        setMessages(prev => [...prev, { 
-          text: "I'm having trouble connecting right now. Please try again later.", 
-          isBot: true 
+        setMessages(prev => [...prev, {
+          text: "I'm having trouble connecting right now. Please try again later.",
+          isBot: true
         }]);
       }
     } catch (err) {
       console.error('Chatbot error:', err);
-      setMessages(prev => [...prev, { 
-        text: "Sorry, I encountered an error. Please check your connection and try again.", 
-        isBot: true 
+      setMessages(prev => [...prev, {
+        text: "Sorry, I encountered an error. Please check your connection and try again.",
+        isBot: true
       }]);
     } finally {
       setIsTyping(false);
@@ -208,7 +208,7 @@ const Chatbot = () => {
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
-    
+
     if (date.toDateString() === today.toDateString()) {
       return 'Today';
     } else if (date.toDateString() === yesterday.toDateString()) {
@@ -243,7 +243,7 @@ const Chatbot = () => {
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="relative w-full max-w-6xl h-[85vh] bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl shadow-2xl border border-gray-700/50 overflow-hidden animate-scale-in flex">
-            
+
             {/* Sidebar - Chat History */}
             <div className={`${showSidebar ? 'w-72' : 'w-0'} bg-gray-900/50 border-r border-gray-700/50 transition-all duration-300 overflow-hidden flex flex-col`}>
               <div className="p-4 border-b border-gray-700/50">
@@ -255,7 +255,7 @@ const Chatbot = () => {
                   New Chat
                 </button>
               </div>
-              
+
               <div className="flex-1 overflow-y-auto p-3 space-y-4">
                 {Object.entries(groupedSessions).map(([date, dateSessions]) => (
                   <div key={date}>
@@ -264,11 +264,10 @@ const Chatbot = () => {
                       <div
                         key={session.id}
                         onClick={() => setCurrentSessionId(session.id)}
-                        className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all duration-200 mb-1 ${
-                          currentSessionId === session.id 
-                            ? 'bg-orange-500/20 border border-orange-500/30' 
+                        className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all duration-200 mb-1 ${currentSessionId === session.id
+                            ? 'bg-orange-500/20 border border-orange-500/30'
                             : 'hover:bg-gray-800/50'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-3 flex-1 min-w-0">
                           <FaComment className="text-gray-500 text-sm flex-shrink-0" />
@@ -284,7 +283,7 @@ const Chatbot = () => {
                     ))}
                   </div>
                 ))}
-                
+
                 {sessions.length === 0 && (
                   <div className="text-center text-gray-500 text-sm py-8">
                     No conversations yet
@@ -324,7 +323,7 @@ const Chatbot = () => {
               </div>
 
               {/* Messages Container */}
-              <div 
+              <div
                 ref={messagesContainerRef}
                 className="flex-1 overflow-y-auto p-6 space-y-6 min-h-0"
               >
@@ -395,7 +394,7 @@ const Chatbot = () => {
                             <div className="w-10 h-10 bg-gradient-to-r from-orange-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0">
                               <FaRobot className="text-white text-sm" />
                             </div>
-                            
+
                             {/* Thinking Message */}
                             <div>
                               <div className="text-sm text-gray-400 font-medium mb-1.5">
@@ -412,7 +411,7 @@ const Chatbot = () => {
                         </div>
                       </div>
                     )}
-                    
+
                     <div ref={messagesEndRef} />
                   </>
                 )}
@@ -457,7 +456,7 @@ const Chatbot = () => {
                   </button>
                 </div>
                 <p className="text-gray-400 text-sm mt-3 text-center">
-                  Try asking: "What's the best gaming phone?" or "Show me products under Rs. 5000"
+                  ZamaAI can make mistakes. Please verify product details before purchasing.
                 </p>
               </div>
             </div>
