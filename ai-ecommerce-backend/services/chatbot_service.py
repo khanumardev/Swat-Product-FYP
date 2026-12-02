@@ -23,7 +23,6 @@ LLM_OPTIONS = {
 }
 
 # Minimum FAISS similarity to keep a candidate.
-# 1/(1+distance); 0.35 ≈ reasonably close, 0.30 is loose.
 FAISS_SIMILARITY_THRESHOLD = 0.32
 
 # Max products to enrich/send to the LLM (keeps prompt small → fast).
@@ -174,14 +173,9 @@ def format_matched_products_with_enrichment(matched_products, df):
     return products_text
 
 
-# ============ STEP 1: FIND MATCHING PRODUCTS (FAISS SEMANTIC) ============
-# FAISS is the primary matcher — no keyword scoring, no LLM in this step.
-# A category sanity filter runs AFTER FAISS so semantically-similar-but-wrong-
-# category products (e.g. laptop for "accessories") get dropped.
+# ============ STEP 1: FIND MATCHING PRODUCTS (FAISS SEMANTIC + PRICE FILTER) ============
 
 # Intent → allowed categories. Used to prune FAISS results.
-# Only applied when the query clearly names one of these intents.
-# Values must match what's in your DB's products.category column (case-insensitive).
 INTENT_CATEGORY_FILTER = {
     "accessory":   {"accessories", "accessory", "peripheral", "peripherals"},
     "accessories": {"accessories", "accessory", "peripheral", "peripherals"},
@@ -199,12 +193,66 @@ POPULARITY_KEYWORDS = {
     "what's hot", "whats hot", "what's new", "whats new", "recommend",
 }
 
+# ---- NEW: Numeric price constraint parser ----
+_PRICE_UNDER_PATTERNS = [
+    # "under Rs. 5000", "under 5000", "below Rs 5000", "less than 5000"
+    re.compile(
+        r"(?:under|below|less\s+than|cheaper\s+than|within|max|maximum|up\s+to|upto)\s*(?:rs\.?\s*)?(\d[\d,]*)",
+        re.IGNORECASE,
+    ),
+    # "5000 or less", "5000 max", "5000 or below"
+    re.compile(r"(\d[\d,]*)\s*(?:or\s+less|or\s+below|max|maximum)", re.IGNORECASE),
+    # "under 5000 rupees"
+    re.compile(
+        r"(?:under|below|less\s+than|cheaper\s+than|within|max|up\s+to|upto)\s*(?:rs\.?\s*)?(\d[\d,]*)\s*(?:rs|rupees)?",
+        re.IGNORECASE,
+    ),
+]
+
+_PRICE_OVER_PATTERNS = [
+    # "over Rs. 50000", "above 20000", "more than 10000"
+    re.compile(
+        r"(?:over|above|more\s+than|greater\s+than|at\s+least|min|minimum)\s*(?:rs\.?\s*)?(\d[\d,]*)",
+        re.IGNORECASE,
+    ),
+    # "5000 or more", "5000 or above"
+    re.compile(r"(\d[\d,]*)\s*(?:or\s+more|or\s+above)", re.IGNORECASE),
+]
+
+
+def _parse_price_constraint(user_query):
+    """
+    Return (min_price, max_price) or (None, None) if no constraint.
+    Handles both "under X" and "over X" queries.
+    """
+    min_price = None
+    max_price = None
+
+    for pattern in _PRICE_UNDER_PATTERNS:
+        match = pattern.search(user_query)
+        if match:
+            try:
+                max_price = float(match.group(1).replace(",", ""))
+                break
+            except ValueError:
+                continue
+
+    # Only look for "over" if no "under" was found (avoid "under 5000" being
+    # misinterpreted; in practice both patterns rarely co-occur).
+    if max_price is None:
+        for pattern in _PRICE_OVER_PATTERNS:
+            match = pattern.search(user_query)
+            if match:
+                try:
+                    min_price = float(match.group(1).replace(",", ""))
+                    break
+                except ValueError:
+                    continue
+
+    return (min_price, max_price)
+
 
 def _detect_allowed_categories(user_query):
-    """
-    If the query clearly names an intent (accessories/furniture/...),
-    return the allowed category set. Otherwise return None (no filter).
-    """
     q = user_query.lower()
     for intent, cats in INTENT_CATEGORY_FILTER.items():
         if intent in q:
@@ -241,44 +289,65 @@ def _faiss_search(user_query, df, top_k):
 
 def find_matching_products(user_query, df):
     """
-    FAISS-based semantic matcher (no LLM, no keyword scoring).
-    Same signature and return shape as before: [{'id': int, 'name': str}, ...].
+    FAISS-based semantic matcher with numeric price constraint support.
+    Same signature and return shape: [{'id': int, 'name': str}, ...].
 
     Steps:
-      1. Popularity intent → return featured products.
-      2. Otherwise: FAISS search → similarity threshold → category filter
-         (if the query names an intent) → top MAX_MATCHED_PRODUCTS.
+      1. Parse price constraints (under X / over X) from the query.
+      2. If a constraint exists, pre-filter df by price BEFORE FAISS.
+      3. Popularity intent → return featured products (within the filter).
+      4. Otherwise: FAISS search → threshold → category filter → top K.
+      5. Post-filter: drop any product that violates the price constraint
+         (defence in depth — FAISS may still return out-of-range items).
     """
     if df is None or len(df) == 0:
         return []
 
     query_lower = user_query.lower().strip()
 
-    # ---- Popularity intent (explicit behavior, not keyword matching) ----
+    # ---- NEW: Parse and apply price constraint BEFORE FAISS ----
+    min_price, max_price = _parse_price_constraint(user_query)
+    working_df = df
+    if min_price is not None or max_price is not None:
+        mask = pd.Series([True] * len(df), index=df.index)
+        if min_price is not None:
+            mask &= (df["price"] >= min_price)
+        if max_price is not None:
+            mask &= (df["price"] <= max_price)
+        working_df = df[mask].copy()
+        logger.info(
+            f"💰 Price constraint applied "
+            f"(min={min_price}, max={max_price}). "
+            f"{len(working_df)}/{len(df)} products pass."
+        )
+        if len(working_df) == 0:
+            logger.info("⚠️ No products pass the price constraint.")
+            return []
+
+    # ---- Popularity intent (respects the price filter) ----
     if any(kw in query_lower for kw in POPULARITY_KEYWORDS):
-        if "featured" in df.columns:
-            featured_df = df[df["featured"].fillna(False).astype(bool)]
+        if "featured" in working_df.columns:
+            featured_df = working_df[working_df["featured"].fillna(False).astype(bool)]
             if len(featured_df) > 0:
                 return [
                     {"id": int(r["id"]), "name": _safe_string_chatbot(r["name"])}
                     for _, r in featured_df.head(MAX_MATCHED_PRODUCTS).iterrows()
                 ]
-        top = df.sort_values(by="price", ascending=False).head(MAX_MATCHED_PRODUCTS)
+        top = working_df.sort_values(by="price", ascending=False).head(MAX_MATCHED_PRODUCTS)
         return [
             {"id": int(r["id"]), "name": _safe_string_chatbot(r["name"])}
             for _, r in top.iterrows()
         ]
 
-    # ---- FAISS semantic search ----
+    # ---- FAISS semantic search (on the pre-filtered subset) ----
     allowed_categories = _detect_allowed_categories(user_query)
-    candidates = _faiss_search(user_query, df, MAX_MATCHED_PRODUCTS)
+    candidates = _faiss_search(user_query, working_df, MAX_MATCHED_PRODUCTS)
 
     results, seen = [], set()
     for similarity, row in candidates:
         if similarity < FAISS_SIMILARITY_THRESHOLD:
             continue
         category = _safe_string_chatbot(row.get("category")).lower()
-        # If the query names an intent, drop products outside its categories.
         if allowed_categories is not None and category not in allowed_categories:
             continue
         pid = int(row["id"])
@@ -291,6 +360,24 @@ def find_matching_products(user_query, df):
         })
         if len(results) >= MAX_MATCHED_PRODUCTS:
             break
+
+    # ---- Post-filter: drop any out-of-range items that slipped through ----
+    if results and (min_price is not None or max_price is not None):
+        before = len(results)
+        kept = []
+        for r in results:
+            row_match = df[df["id"] == r["id"]]
+            if len(row_match) == 0:
+                continue
+            price = float(row_match.iloc[0]["price"])
+            if min_price is not None and price < min_price:
+                continue
+            if max_price is not None and price > max_price:
+                continue
+            kept.append(r)
+        results = kept
+        if len(results) != before:
+            logger.info(f"✂️ Post-filter removed {before - len(results)} out-of-range product(s)")
 
     # If the category filter was too strict and emptied the result,
     # fall back to unfiltered FAISS results (still thresholded) so the
@@ -342,6 +429,13 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
             matched_products = find_matching_products(user_query, df)
             
             if not matched_products:
+                # If a price constraint was applied and nothing matched,
+                # give a clearer error than the generic "couldn't find".
+                min_price, max_price = _parse_price_constraint(user_query)
+                if max_price is not None or min_price is not None:
+                    if max_price is not None:
+                        return f"I couldn't find any products under Rs. {max_price:,.0f} in my store right now."
+                    return f"I couldn't find any products over Rs. {min_price:,.0f} in my store right now."
                 return "I couldn't find any products matching your query. Could you try different keywords?"
             
             # ====== STEP 2: Enrich ONLY matched products ======
@@ -360,7 +454,7 @@ CRITICAL RULES:
 1. ONLY mention products from the list above. Never invent products.
 2. Use the EXACT product name from the list.
 3. List ALL products from the list — do not drop any, do not repeat any.
-4. For each product, give: name, price, and stock status (In Stock ✅ / Out of Stock ❌).
+4. For each product, give: name, price, and stock status. The stock status MUST be the literal text "In Stock ✅" or "Out of Stock ❌" — never a bare emoji.
 5. Do NOT mention product IDs or use "Product X:" prefixes.
 6. Do NOT suggest products from a different category than what the user asked for.
 7. Keep the response SHORT: a one-line friendly intro, then a bullet-style list of the products (name — price — stock), then a one-line closing. Do NOT write long paragraphs describing each product.
