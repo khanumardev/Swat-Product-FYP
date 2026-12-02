@@ -15,6 +15,20 @@ logger = logging.getLogger(__name__)
 LLM_MODEL = "llama3.2:3b"
 USE_LLM = True
 
+# Cap generation length. num_predict bumped to 400 to avoid mid-sentence cutoff.
+LLM_OPTIONS = {
+    "temperature": 0.3,
+    "num_predict": 400,
+    "num_ctx": 2048,
+}
+
+# Minimum FAISS similarity to keep a candidate.
+# 1/(1+distance); 0.35 ≈ reasonably close, 0.30 is loose.
+FAISS_SIMILARITY_THRESHOLD = 0.32
+
+# Max products to enrich/send to the LLM (keeps prompt small → fast).
+MAX_MATCHED_PRODUCTS = 6
+
 
 def is_ollama_available():
     """Check if Ollama is running and model is available"""
@@ -30,6 +44,23 @@ def is_ollama_available():
 def get_all_product_names(df):
     """Get list of all product names for context."""
     return df['name'].tolist() if 'name' in df.columns else []
+
+
+def get_stock_map(product_ids):
+    """Fetch stock for MANY products in ONE query. Returns {id: stock}."""
+    if not product_ids:
+        return {}
+    try:
+        from app import app
+        from models.product import Product
+        with app.app_context():
+            rows = Product.query.filter(
+                Product.id.in_(product_ids)
+            ).with_entities(Product.id, Product.stock).all()
+            return {int(pid): int(stock or 0) for pid, stock in rows}
+    except Exception as e:
+        logger.error(f"Failed to batch-fetch stock: {e}")
+        return {}
 
 
 def get_real_time_stock_for_chatbot(product_id):
@@ -56,13 +87,10 @@ def _safe_string_chatbot(value):
     return str(value)
 
 
-# ============ FORMAT PRODUCTS FOR MATCHING (FAST - NO ENRICHMENT) ============
+# ============ FORMAT PRODUCTS FOR MATCHING (kept intact) ============
+# No longer called by the main flow, but kept so nothing importing it breaks.
 
 def format_products_for_matching(df, max_products=50):
-    """
-    Format ALL products for LLM context with ORIGINAL descriptions (FAST - no enrichment).
-    Includes ALL anti-hallucination rules + FEATURED marker for popularity queries.
-    """
     products_text = ""
     for idx, p in df.head(max_products).iterrows():
         product_id = int(p['id'])
@@ -72,7 +100,6 @@ def format_products_for_matching(df, max_products=50):
         description = _safe_string_chatbot(p.get('description', ''))
         price = float(p['price'])
         
-        # Get FEATURED status safely
         featured_value = p.get('featured', False)
         is_featured = False
         try:
@@ -81,7 +108,6 @@ def format_products_for_matching(df, max_products=50):
         except Exception:
             is_featured = False
         
-        # Get REAL-TIME stock from database
         real_stock = get_real_time_stock_for_chatbot(product_id)
         stock_status = "In Stock" if real_stock > 0 else "Out of Stock"
         stock_emoji = "✅" if real_stock > 0 else "❌"
@@ -98,50 +124,25 @@ Product {idx+1}:
 - Stock: {stock_status} {stock_emoji}
 - {featured_marker}
 ---"""
-    
-    # Add ALL anti-hallucination warnings
-    products_text += """
-
-⚠️⚠️⚠️ CRITICAL WARNING ⚠️⚠️⚠️
-THIS IS THE COMPLETE AND EXHAUSTIVE LIST OF PRODUCTS IN THE STORE.
-- There are NO OTHER products in this store.
-- DO NOT invent, make up, or imagine any product that is not in this list.
-- DO NOT use product names like "AudioMaster", "SoundWave", "TP-Link", "Archer AX20", "Queen size bed", or any other brand/product not listed above.
-- If the user asks about a category and only ONE product exists, recommend ONLY that ONE product.
-- If you mention a product that is not in this list, you are HALLUCINATING and this is STRICTLY FORBIDDEN.
-- If you are unsure whether a product exists, say "I don't have that product in my store."
-- ONLY recommend products from the list above.
-- DO NOT list the SAME product TWICE. Each product should appear ONLY ONCE in your response.
-
-⭐ FEATURED PRODUCTS INFO ⭐
-- Products marked with "⭐ FEATURED" are the most popular/recommended products in the store.
-- When users ask about "popular", "featured", "best", "top", "trending", or "recommended" products, return these FEATURED products."""
-    
     return products_text
 
 
 # ============ ENRICHED FORMATTING (ONLY FOR MATCHES) ============
 
 def format_matched_products_with_enrichment(matched_products, df):
-    """
-    Format ONLY the matched products with ENRICHED descriptions.
-    Lazy enrichment - only enriches 1-5 products instead of 15+.
-    
-    Args:
-        matched_products: List of dicts with 'id' and 'name'
-        df: Product DataFrame
-    """
     from services.ai_service import get_enriched_description
     
     if not matched_products:
         return ""
+    
+    # Batched stock query
+    stock_map = get_stock_map([item['id'] for item in matched_products])
     
     products_text = ""
     for item in matched_products:
         product_id = item['id']
         product_name = item['name']
         
-        # Find the product in DataFrame
         product_rows = df[df['id'] == product_id]
         if len(product_rows) == 0:
             logger.warning(f"⚠️ Product ID {product_id} not found in DataFrame")
@@ -153,21 +154,14 @@ def format_matched_products_with_enrichment(matched_products, df):
         description = _safe_string_chatbot(p.get('description', ''))
         price = float(p['price'])
         
-        # Get REAL-TIME stock
-        real_stock = get_real_time_stock_for_chatbot(product_id)
+        real_stock = stock_map.get(product_id, 0)
         stock_status = "In Stock" if real_stock > 0 else "Out of Stock"
         stock_emoji = "✅" if real_stock > 0 else "❌"
         
-        # Get ENRICHED description (lazy - only for matches)
         enriched_desc = get_enriched_description(
-            product_id,
-            product_name,
-            category,
-            purpose,
-            description
+            product_id, product_name, category, purpose, description
         )
         
-        # NO "Product X:" prefix
         products_text += f"""
 - Name: {product_name}
 - Category: {category}
@@ -180,171 +174,155 @@ def format_matched_products_with_enrichment(matched_products, df):
     return products_text
 
 
-# ============ STEP 1: FIND MATCHING PRODUCTS (FAST - WITH ALL RULES) ============
+# ============ STEP 1: FIND MATCHING PRODUCTS (FAISS SEMANTIC) ============
+# FAISS is the primary matcher — no keyword scoring, no LLM in this step.
+# A category sanity filter runs AFTER FAISS so semantically-similar-but-wrong-
+# category products (e.g. laptop for "accessories") get dropped.
+
+# Intent → allowed categories. Used to prune FAISS results.
+# Only applied when the query clearly names one of these intents.
+# Values must match what's in your DB's products.category column (case-insensitive).
+INTENT_CATEGORY_FILTER = {
+    "accessory":   {"accessories", "accessory", "peripheral", "peripherals"},
+    "accessories": {"accessories", "accessory", "peripheral", "peripherals"},
+    "peripheral":  {"accessories", "accessory", "peripheral", "peripherals"},
+    "peripherals": {"accessories", "accessory", "peripheral", "peripherals"},
+    "furniture":   {"home", "furniture", "office"},
+    "clothing":    {"clothing", "fashion", "apparel", "wearable"},
+    "electronics": {"electronics"},
+}
+
+# Popularity intent shortcut (not keyword matching — just "show featured").
+POPULARITY_KEYWORDS = {
+    "popular", "best seller", "bestseller", "trending", "featured",
+    "recommended", "top pick", "top picks", "best products", "top products",
+    "what's hot", "whats hot", "what's new", "whats new", "recommend",
+}
+
+
+def _detect_allowed_categories(user_query):
+    """
+    If the query clearly names an intent (accessories/furniture/...),
+    return the allowed category set. Otherwise return None (no filter).
+    """
+    q = user_query.lower()
+    for intent, cats in INTENT_CATEGORY_FILTER.items():
+        if intent in q:
+            return cats
+    return None
+
+
+def _faiss_search(user_query, df, top_k):
+    """
+    Run FAISS search and return list of (similarity, row) tuples sorted desc.
+    Returns [] if FAISS/model unavailable.
+    """
+    try:
+        from services.ai_service import get_model, get_index
+        model = get_model()
+        index = get_index()
+        if model is None or index is None:
+            return []
+        vec = model.encode([user_query]).astype("float32")
+        search_k = min(max(top_k * 4, top_k), int(index.ntotal))
+        distances, indices = index.search(vec, search_k)
+        out = []
+        for pos, idx in enumerate(indices[0]):
+            if idx < 0 or idx >= len(df):
+                continue
+            similarity = float(1 / (1 + distances[0][pos]))
+            out.append((similarity, df.iloc[idx]))
+        out.sort(key=lambda x: x[0], reverse=True)
+        return out
+    except Exception as e:
+        logger.error(f"FAISS search error: {e}")
+        return []
+
 
 def find_matching_products(user_query, df):
     """
-    Step 1: Find matching products using FAST formatting (original descriptions).
-    Returns list of dicts with 'id' and 'name' for VERIFIED matches.
-    
-    Includes synonym understanding, category rules, and POPULARITY handling.
+    FAISS-based semantic matcher (no LLM, no keyword scoring).
+    Same signature and return shape as before: [{'id': int, 'name': str}, ...].
+
+    Steps:
+      1. Popularity intent → return featured products.
+      2. Otherwise: FAISS search → similarity threshold → category filter
+         (if the query names an intent) → top MAX_MATCHED_PRODUCTS.
     """
-    products_text = format_products_for_matching(df)
-    
-    prompt = f"""You are an intelligent shopping assistant for Swat Products store.
-
-Here are ALL the products available in the store (THIS IS THE COMPLETE LIST):
-{products_text}
-
-The user asked: "{user_query}"
-
-⚠️⚠️⚠️ CRITICAL RULE - PRODUCT NAMES ⚠️⚠️⚠️
-- ALWAYS use the EXACT "Name:" field value as the product name.
-- NEVER use words from the "Description:" field as the product name.
-- Example: If a product has:
-    Name: Bed
-    Description: It's a Queen size bed for newly married couples.
-  The product name is "Bed" (NOT "Queen size bed").
-- The user should always see the EXACT name from the "Name:" field.
-
-CRITICAL RULES - YOU MUST FOLLOW THESE:
-1. ONLY select products from the list above. NEVER invent products.
-2. If the user asks for a SPECIFIC product (e.g., "GMMK Pro keyboard"):
-   - Find that exact product if it exists
-   - Return it even if it's out of stock
-3. If the user asks for a CATEGORY (e.g., "phones", "gaming keyboard", "wifi router", "wireless headphones", "furniture"):
-   - Find ALL matching products from the list
-   - Include their stock status
-   - DO NOT pick just one - return ALL that match
-   - DO NOT INVENT additional products to make the list look longer!
-4. If no products match, return: "No matching products found."
-5. The list above is the ONLY source of products you can recommend.
-6. DO NOT list the SAME product TWICE. Each product should appear only ONCE.
-
-⚠️⚠️⚠️ SPECIAL CASE - POPULAR/FEATURED QUERIES ⚠️⚠️⚠️
-If the user asks about:
-- "popular" / "popular products" / "best sellers" / "trending"
-- "featured" / "recommended" / "top picks"
-- "what's popular" / "what do you recommend"
-- "best products" / "top products"
-- "what's hot" / "what's new"
-- ANY query about popularity or recommendations without specifying a category
-
-Then return ALL products marked with "⭐ FEATURED" from the list above.
-If no featured products exist, return the 5-6 most expensive products as popular.
-DO NOT invent any products.
-
-⚠️⚠️⚠️ CRITICAL - SYNONYM AND CATEGORY UNDERSTANDING ⚠️⚠️⚠️
-You MUST understand synonyms and related terms:
-- "phone" / "smartphone" / "handset" / "mobile" → Iphone 17, Samsung S27 Ultra
-- "gaming phone" / "phone for gaming" / "high-end phone" → Iphone 17
-- "furniture" → Table, Ergonomic Office Chair, Coffee Table
-- "office furniture" → Ergonomic Office Chair, Standing Desk
-- "keyboard" / "typing device" / "mechanical keys" → GMMK Pro Keyboard
-- "headphones" / "earphones" / "earbuds" / "wireless headphones" → Sony WH-1000XM5
-- "laptop" / "computer" / "notebook" / "pc" → Gaming Laptop ASUS ROG
-- "router" / "wifi" / "internet device" → PTCL Router
-- "mouse" / "wireless mouse" → Logitech MX Master 3S
-- "desk" / "table" → Standing Desk, Coffee Table
-- "chair" / "office chair" → Ergonomic Office Chair
-- "shawl" / "winter wear" → Traditional Swat Shawl
-- "coat" / "jacket" / "winter coat" → Embroidered Winter Coat
-- "shirt" / "top" / "casual shirt" → Premium Cotton Shirt
-- "clutch" / "bag" / "handbag" → Traditional Embroidered Clutch
-- "notebook" / "journal" / "diary" → Premium Leather Journal
-- "gift" / "present" → Shawl, Coat, Clutch, Notebook
-- "programming" / "coding" → Laptop, Keyboard, Mouse, Chair, Desk
-- "gaming" → Laptop, Headphones, Router, Chair, Keyboard
-
-⚠️⚠️⚠️ CRITICAL - DO NOT SUGGEST WRONG CATEGORIES ⚠️⚠️⚠️
-- If the user asks for "furniture", ONLY return products with category "home" or named "Table"/"Chair"/"Desk"
-- DO NOT suggest electronics for furniture queries
-- If no furniture exists, return "No matching products found."
-- If nothing matches, return "No matching products found." - DO NOT suggest random products
-
-Your task:
-1. UNDERSTAND what the user is looking for.
-2. For POPULARITY queries, return ALL FEATURED products (⭐ FEATURED).
-3. For CATEGORY queries, find ALL products in that category.
-4. For FEATURE queries, find ALL products with that feature.
-5. For SPECIFIC PRODUCT queries, find that exact product.
-6. If NOTHING matches, return "No matching products found."
-
-For EACH matching product, return its NAME and ID in this exact format:
-Name: [EXACT Name from the "Name:" field] | ID: [product id]
-
-Example output:
-Name: Gaming Laptop ASUS ROG Strix G16 | ID: 1
-Name: Wireless Bluetooth Headphones Sony WH-1000XM5 | ID: 2
-
-If no products match, return: "No matching products found."
-
-REMEMBER: 
-- For POPULARITY queries, return ALL ⭐ FEATURED products.
-- A keyboard is NOT headphones. Only return keyboards for keyboard queries.
-- A router is NOT headphones. Only return routers for router queries.
-- For "furniture", return table, chair, bed (NOT laptop, phone, headphones).
-- LIST ALL MATCHING PRODUCTS, NOT JUST ONE!
-- If only ONE product matches, return ONLY that ONE product.
-- DO NOT LIST THE SAME PRODUCT TWICE!
-- DO NOT INVENT PRODUCTS that don't exist in the list above!
-- ALWAYS include both Name and ID.
-- USE THE EXACT NAME from the "Name:" field, NOT from the description."""
-
-    try:
-        response = ollama.generate(model=LLM_MODEL, prompt=prompt)
-        result = response['response'].strip()
-        
-        if "No matching products found" in result:
-            return []
-        
-        # Parse Name | ID pairs
-        matching_products = []
-        seen_ids = set()
-        
-        for line in result.split('\n'):
-            line = line.strip()
-            
-            match = re.search(r'Name:\s*(.+?)\s*\|\s*ID:\s*(\d+)', line)
-            if match:
-                returned_name = match.group(1).strip()
-                product_id = int(match.group(2))
-                
-                if product_id in df['id'].values:
-                    if product_id not in seen_ids:
-                        actual_name = df[df['id'] == product_id].iloc[0]['name']
-                        actual_name = _safe_string_chatbot(actual_name)
-                        
-                        if returned_name != actual_name:
-                            logger.warning(f"⚠️ LLM used wrong name: '{returned_name}' instead of '{actual_name}' (ID: {product_id}). Using actual name.")
-                        
-                        matching_products.append({
-                            "id": product_id,
-                            "name": actual_name
-                        })
-                        seen_ids.add(product_id)
-                else:
-                    logger.warning(f"⚠️ LLM returned invalid product ID: {product_id} (not in database)")
-        
-        logger.info(f"✅ Found {len(matching_products)} VERIFIED matching products: {matching_products}")
-        return matching_products
-        
-    except Exception as e:
-        logger.error(f"Product matching error: {e}")
+    if df is None or len(df) == 0:
         return []
+
+    query_lower = user_query.lower().strip()
+
+    # ---- Popularity intent (explicit behavior, not keyword matching) ----
+    if any(kw in query_lower for kw in POPULARITY_KEYWORDS):
+        if "featured" in df.columns:
+            featured_df = df[df["featured"].fillna(False).astype(bool)]
+            if len(featured_df) > 0:
+                return [
+                    {"id": int(r["id"]), "name": _safe_string_chatbot(r["name"])}
+                    for _, r in featured_df.head(MAX_MATCHED_PRODUCTS).iterrows()
+                ]
+        top = df.sort_values(by="price", ascending=False).head(MAX_MATCHED_PRODUCTS)
+        return [
+            {"id": int(r["id"]), "name": _safe_string_chatbot(r["name"])}
+            for _, r in top.iterrows()
+        ]
+
+    # ---- FAISS semantic search ----
+    allowed_categories = _detect_allowed_categories(user_query)
+    candidates = _faiss_search(user_query, df, MAX_MATCHED_PRODUCTS)
+
+    results, seen = [], set()
+    for similarity, row in candidates:
+        if similarity < FAISS_SIMILARITY_THRESHOLD:
+            continue
+        category = _safe_string_chatbot(row.get("category")).lower()
+        # If the query names an intent, drop products outside its categories.
+        if allowed_categories is not None and category not in allowed_categories:
+            continue
+        pid = int(row["id"])
+        if pid in seen:
+            continue
+        seen.add(pid)
+        results.append({
+            "id": pid,
+            "name": _safe_string_chatbot(row["name"]),
+        })
+        if len(results) >= MAX_MATCHED_PRODUCTS:
+            break
+
+    # If the category filter was too strict and emptied the result,
+    # fall back to unfiltered FAISS results (still thresholded) so the
+    # user gets something rather than "nothing found".
+    if not results and allowed_categories is not None:
+        logger.info("⚠️ Category filter emptied results; falling back to unfiltered FAISS")
+        for similarity, row in candidates:
+            if similarity < FAISS_SIMILARITY_THRESHOLD:
+                continue
+            pid = int(row["id"])
+            if pid in seen:
+                continue
+            seen.add(pid)
+            results.append({"id": pid, "name": _safe_string_chatbot(row["name"])})
+            if len(results) >= MAX_MATCHED_PRODUCTS:
+                break
+
+    logger.info(f"✅ FAISS matcher found {len(results)} products")
+    return results
 
 
 # ============ MAIN CHATBOT FUNCTION ============
 
 def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_id=None):
     """
-    Main chatbot function - OPTIMIZED with lazy enrichment + ALL original rules.
-    
+    Main chatbot function - ONE LLM call total.
+
     Flow:
-    1. Find matching products using FAST formatting (original descriptions) + ALL rules
-    2. Verify product IDs exist in database
-    3. Enrich ONLY matching products (1-5 products instead of 15+)
-    4. Generate response with enriched descriptions + real-time stock
+    1. FAISS semantic match (no LLM) → category-filtered candidates
+    2. Batch stock lookup
+    3. Enrich ONLY matched products
+    4. Single LLM generation for the natural response
     """
     from services.ai_service import get_model, get_index, get_products_df
     
@@ -355,23 +333,22 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
     if model is None or index is None or df is None:
         return "I'm having trouble connecting to my product database. Please try again later."
     
-    # Check if Ollama is available
     llm_available = is_ollama_available() if USE_LLM else False
     
     try:
         if llm_available:
-            # ====== STEP 1: Find matching products (FAST - no enrichment) ======
-            logger.info("🔍 Step 1: Finding matching products (fast, no enrichment)...")
+            # ====== STEP 1: FAISS semantic matching ======
+            logger.info("🔍 Step 1: FAISS semantic matching...")
             matched_products = find_matching_products(user_query, df)
             
             if not matched_products:
                 return "I couldn't find any products matching your query. Could you try different keywords?"
             
-            # ====== STEP 2: Enrich ONLY matching products ======
-            logger.info(f"🎯 Step 2: Enriching only {len(matched_products)} matching products...")
+            # ====== STEP 2: Enrich ONLY matched products ======
+            logger.info(f"🎯 Step 2: Enriching {len(matched_products)} products...")
             products_text = format_matched_products_with_enrichment(matched_products, df)
             
-            # ====== STEP 3: Generate response with ALL rules ======
+            # ====== STEP 3: Single LLM generation ======
             response_prompt = f"""You are ZamaAI, a friendly shopping assistant for Swat Products store.
 
 The user asked: "{user_query}"
@@ -379,55 +356,26 @@ The user asked: "{user_query}"
 Here are the matching products from our store (THIS IS THE COMPLETE LIST):
 {products_text}
 
-CRITICAL RULES - YOU MUST FOLLOW THESE:
-1. LIST ALL matching products from the list above. Do NOT pick just one.
-2. If there are multiple products, mention each one with its price and stock status.
-3. If the user asks for a category (like "phones"), list ALL phones available.
-4. If the user asks for a feature (like "RGB lighting"), list ALL products with that feature.
-5. For each product, include: name, price, and stock status (In Stock ✅ or Out of Stock ❌).
-6. If a product is out of stock, say so clearly.
-7. If a product is in stock, say so clearly.
-8. ONLY recommend products from the list above. NEVER invent products.
-9. NEVER mention products like "AudioMaster", "SoundWave", "TP-Link Archer AX20", or any other product not in the list.
-10. If the list above shows only ONE product, recommend ONLY that ONE product. DO NOT invent additional products.
-11. If the user asks about a category and no products match, say "I don't have that product in my store."
-12. DO NOT list the SAME product TWICE. Each product should appear only ONCE in your response.
-13. If a product is already mentioned, do not mention it again as a "top pick" or "alternative" if it was already listed.
-
-⚠️⚠️⚠️ CRITICAL - STAY ON TOPIC ⚠️⚠️⚠️
-- If the user asked for "furniture", ONLY mention furniture products from the list.
-- DO NOT suggest electronics, phones, or other unrelated products.
-- If the list above contains ONLY products that are NOT what the user asked for, say: "I don't have that product in my store."
-- DO NOT try to "help by suggesting something similar" if it's a completely different category.
-- Example: If user asks for furniture and only electronics are in the list, say "I don't have furniture in my store."
-
-⚠️⚠️⚠️ CRITICAL RULE - PRODUCT NAMES ⚠️⚠️⚠️
-- When mentioning products, ALWAYS use the EXACT "Name" from the list above.
-- NEVER replace the product name with words from the description.
-
-⚠️⚠️⚠️ CRITICAL RULE - NO IDS OR PREFIXES ⚠️⚠️⚠️
-- NEVER mention product IDs in your response (e.g., "Product 6", "ID: 12", etc.)
-- NEVER use "Product X:" prefix when mentioning products.
-- ONLY use the product's Name when referring to it.
-- Example: Say "Wireless Headphones - Rs. 45,000 ✅ In Stock" NOT "Product 6: Wireless Headphones"
-- The user should NOT see any numeric IDs or "Product" prefixes.
-
-Generate a natural, conversational response:
-1. Be friendly and helpful
-2. Start by acknowledging what the user is looking for
-3. List ALL matching products with their price and stock status
-4. Use ONLY the product name (no IDs, no "Product X" prefixes)
-5. If there are multiple options, help the user decide by highlighting differences
-6. If there's only ONE product, mention just that ONE product
-7. Keep it concise (3-5 sentences)
-8. Use emojis occasionally
+CRITICAL RULES:
+1. ONLY mention products from the list above. Never invent products.
+2. Use the EXACT product name from the list.
+3. List ALL products from the list — do not drop any, do not repeat any.
+4. For each product, give: name, price, and stock status (In Stock ✅ / Out of Stock ❌).
+5. Do NOT mention product IDs or use "Product X:" prefixes.
+6. Do NOT suggest products from a different category than what the user asked for.
+7. Keep the response SHORT: a one-line friendly intro, then a bullet-style list of the products (name — price — stock), then a one-line closing. Do NOT write long paragraphs describing each product.
+8. Use emojis sparingly.
 
 Response:"""
             
-            response = ollama.generate(model=LLM_MODEL, prompt=response_prompt)
+            response = ollama.generate(
+                model=LLM_MODEL,
+                prompt=response_prompt,
+                options=LLM_OPTIONS,
+            )
             return response['response'].strip()
         
-        # ====== FALLBACK: If LLM is not available, use FAISS ======
+        # ====== FALLBACK: no LLM → FAISS + templated text ======
         else:
             logger.info("LLM not available, using FAISS fallback")
             query_vector = model.encode([user_query]).astype("float32")
