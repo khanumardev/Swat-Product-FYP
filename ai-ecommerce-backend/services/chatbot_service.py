@@ -15,17 +15,13 @@ logger = logging.getLogger(__name__)
 LLM_MODEL = "llama3.2:3b"
 USE_LLM = True
 
-# Cap generation length. num_predict bumped to 400 to avoid mid-sentence cutoff.
 LLM_OPTIONS = {
     "temperature": 0.3,
     "num_predict": 400,
     "num_ctx": 2048,
 }
 
-# Minimum FAISS similarity to keep a candidate.
 FAISS_SIMILARITY_THRESHOLD = 0.32
-
-# Max products to enrich/send to the LLM (keeps prompt small → fast).
 MAX_MATCHED_PRODUCTS = 6
 
 
@@ -45,8 +41,11 @@ def get_all_product_names(df):
     return df['name'].tolist() if 'name' in df.columns else []
 
 
-def get_stock_map(product_ids):
-    """Fetch stock for MANY products in ONE query. Returns {id: stock}."""
+def get_stock_map(product_ids, df=None):
+    """
+    Fetch stock for MANY products in ONE query. Returns {id: stock}.
+    Falls back to the DataFrame's stock column if the DB query fails or returns empty.
+    """
     if not product_ids:
         return {}
     try:
@@ -56,10 +55,26 @@ def get_stock_map(product_ids):
             rows = Product.query.filter(
                 Product.id.in_(product_ids)
             ).with_entities(Product.id, Product.stock).all()
-            return {int(pid): int(stock or 0) for pid, stock in rows}
+            result = {int(pid): int(stock or 0) for pid, stock in rows}
+            if result:
+                return result
+            logger.warning(f"⚠️ get_stock_map returned empty for {product_ids}")
     except Exception as e:
         logger.error(f"Failed to batch-fetch stock: {e}")
-        return {}
+
+    # Fallback: use the DataFrame's stock column
+    if df is not None and "stock" in df.columns:
+        fallback = {}
+        for pid in product_ids:
+            rows = df[df["id"] == pid]
+            if len(rows) > 0:
+                try:
+                    fallback[int(pid)] = int(rows.iloc[0]["stock"] or 0)
+                except (ValueError, TypeError):
+                    fallback[int(pid)] = 0
+        logger.info(f"🔄 Used DataFrame fallback for {len(fallback)} products")
+        return fallback
+    return {}
 
 
 def get_real_time_stock_for_chatbot(product_id):
@@ -87,7 +102,6 @@ def _safe_string_chatbot(value):
 
 
 # ============ FORMAT PRODUCTS FOR MATCHING (kept intact) ============
-# No longer called by the main flow, but kept so nothing importing it breaks.
 
 def format_products_for_matching(df, max_products=50):
     products_text = ""
@@ -134,8 +148,8 @@ def format_matched_products_with_enrichment(matched_products, df):
     if not matched_products:
         return ""
     
-    # Batched stock query
-    stock_map = get_stock_map([item['id'] for item in matched_products])
+    # Batched stock query — with DataFrame fallback if DB query fails
+    stock_map = get_stock_map([item['id'] for item in matched_products], df=df)
     
     products_text = ""
     for item in matched_products:
@@ -173,9 +187,8 @@ def format_matched_products_with_enrichment(matched_products, df):
     return products_text
 
 
-# ============ STEP 1: FIND MATCHING PRODUCTS (FAISS SEMANTIC + PRICE FILTER) ============
+# ============ STEP 1: FIND MATCHING PRODUCTS (FAISS SEMANTIC + PRICE + COUNT FILTER) ============
 
-# Intent → allowed categories. Used to prune FAISS results.
 INTENT_CATEGORY_FILTER = {
     "accessory":   {"accessories", "accessory", "peripheral", "peripherals"},
     "accessories": {"accessories", "accessory", "peripheral", "peripherals"},
@@ -186,23 +199,18 @@ INTENT_CATEGORY_FILTER = {
     "electronics": {"electronics"},
 }
 
-# Popularity intent shortcut (not keyword matching — just "show featured").
 POPULARITY_KEYWORDS = {
     "popular", "best seller", "bestseller", "trending", "featured",
     "recommended", "top pick", "top picks", "best products", "top products",
     "what's hot", "whats hot", "what's new", "whats new", "recommend",
 }
 
-# ---- NEW: Numeric price constraint parser ----
 _PRICE_UNDER_PATTERNS = [
-    # "under Rs. 5000", "under 5000", "below Rs 5000", "less than 5000"
     re.compile(
         r"(?:under|below|less\s+than|cheaper\s+than|within|max|maximum|up\s+to|upto)\s*(?:rs\.?\s*)?(\d[\d,]*)",
         re.IGNORECASE,
     ),
-    # "5000 or less", "5000 max", "5000 or below"
     re.compile(r"(\d[\d,]*)\s*(?:or\s+less|or\s+below|max|maximum)", re.IGNORECASE),
-    # "under 5000 rupees"
     re.compile(
         r"(?:under|below|less\s+than|cheaper\s+than|within|max|up\s+to|upto)\s*(?:rs\.?\s*)?(\d[\d,]*)\s*(?:rs|rupees)?",
         re.IGNORECASE,
@@ -210,21 +218,71 @@ _PRICE_UNDER_PATTERNS = [
 ]
 
 _PRICE_OVER_PATTERNS = [
-    # "over Rs. 50000", "above 20000", "more than 10000"
     re.compile(
         r"(?:over|above|more\s+than|greater\s+than|at\s+least|min|minimum)\s*(?:rs\.?\s*)?(\d[\d,]*)",
         re.IGNORECASE,
     ),
-    # "5000 or more", "5000 or above"
     re.compile(r"(\d[\d,]*)\s*(?:or\s+more|or\s+above)", re.IGNORECASE),
 ]
 
+# ---- NEW: Count constraint patterns ("one product", "a single item", "two picks", etc.) ----
+_COUNT_WORDS = {
+    "one": 1, "single": 1, "1": 1,
+    "two": 2, "2": 2, "a couple": 2, "couple": 2,
+    "three": 3, "3": 3,
+    "four": 4, "4": 4,
+    "five": 5, "5": 5,
+}
+
+_COUNT_PATTERNS = [
+    # "one product", "a single item", "just one option", "single pick"
+    re.compile(
+        r"\b(?:just\s+)?(one|single|two|three|four|five|couple|a\s+couple)\b\s*(?:[a-z]+\s+){0,3}(?:product|item|option|pick|recommendation)",
+        re.IGNORECASE,
+    ),
+    # "give me 1", "show me 2 products" — digit form
+    re.compile(
+        r"\b(?:give\s+me|show\s+me|recommend\s+me|show|recommend|give)\s+(\d+)\b",
+        re.IGNORECASE,
+    ),
+    # "top 3 products", "top 5 picks"
+    re.compile(
+        r"\btop\s+(\d+)\b",
+        re.IGNORECASE,
+    ),
+]
+
+
+def _parse_count_constraint(user_query):
+    """
+    Return an integer count if the query explicitly asks for a specific number
+    of products (e.g., "one product", "top 3 picks", "show me 2 options").
+    Returns None if no count constraint is present.
+    """
+    q = user_query.lower()
+
+    # Try "one product" / "single item" style patterns
+    for pattern in _COUNT_PATTERNS:
+        match = pattern.search(q)
+        if match:
+            token = match.group(1).strip().lower()
+            if token in _COUNT_WORDS:
+                count = _COUNT_WORDS[token]
+                logger.info(f"🔢 Count constraint detected: {count} (from '{match.group(0)}')")
+                return count
+            # digit form
+            try:
+                count = int(token)
+                if 1 <= count <= 10:
+                    logger.info(f"🔢 Count constraint detected: {count} (from '{match.group(0)}')")
+                    return count
+            except ValueError:
+                continue
+
+    return None
+
 
 def _parse_price_constraint(user_query):
-    """
-    Return (min_price, max_price) or (None, None) if no constraint.
-    Handles both "under X" and "over X" queries.
-    """
     min_price = None
     max_price = None
 
@@ -237,8 +295,6 @@ def _parse_price_constraint(user_query):
             except ValueError:
                 continue
 
-    # Only look for "over" if no "under" was found (avoid "under 5000" being
-    # misinterpreted; in practice both patterns rarely co-occur).
     if max_price is None:
         for pattern in _PRICE_OVER_PATTERNS:
             match = pattern.search(user_query)
@@ -261,10 +317,6 @@ def _detect_allowed_categories(user_query):
 
 
 def _faiss_search(user_query, df, top_k):
-    """
-    Run FAISS search and return list of (similarity, row) tuples sorted desc.
-    Returns [] if FAISS/model unavailable.
-    """
     try:
         from services.ai_service import get_model, get_index
         model = get_model()
@@ -288,24 +340,12 @@ def _faiss_search(user_query, df, top_k):
 
 
 def find_matching_products(user_query, df):
-    """
-    FAISS-based semantic matcher with numeric price constraint support.
-    Same signature and return shape: [{'id': int, 'name': str}, ...].
-
-    Steps:
-      1. Parse price constraints (under X / over X) from the query.
-      2. If a constraint exists, pre-filter df by price BEFORE FAISS.
-      3. Popularity intent → return featured products (within the filter).
-      4. Otherwise: FAISS search → threshold → category filter → top K.
-      5. Post-filter: drop any product that violates the price constraint
-         (defence in depth — FAISS may still return out-of-range items).
-    """
     if df is None or len(df) == 0:
         return []
 
     query_lower = user_query.lower().strip()
 
-    # ---- NEW: Parse and apply price constraint BEFORE FAISS ----
+    # ---- Price constraint ----
     min_price, max_price = _parse_price_constraint(user_query)
     working_df = df
     if min_price is not None or max_price is not None:
@@ -324,22 +364,27 @@ def find_matching_products(user_query, df):
             logger.info("⚠️ No products pass the price constraint.")
             return []
 
-    # ---- Popularity intent (respects the price filter) ----
+    # ---- NEW: Count constraint ----
+    count_limit = _parse_count_constraint(user_query)
+
+    # Popularity intent (respects price filter)
     if any(kw in query_lower for kw in POPULARITY_KEYWORDS):
         if "featured" in working_df.columns:
             featured_df = working_df[working_df["featured"].fillna(False).astype(bool)]
             if len(featured_df) > 0:
+                limit = count_limit if count_limit is not None else MAX_MATCHED_PRODUCTS
                 return [
                     {"id": int(r["id"]), "name": _safe_string_chatbot(r["name"])}
-                    for _, r in featured_df.head(MAX_MATCHED_PRODUCTS).iterrows()
+                    for _, r in featured_df.head(limit).iterrows()
                 ]
         top = working_df.sort_values(by="price", ascending=False).head(MAX_MATCHED_PRODUCTS)
+        limit = count_limit if count_limit is not None else MAX_MATCHED_PRODUCTS
+        top = top.head(limit)
         return [
             {"id": int(r["id"]), "name": _safe_string_chatbot(r["name"])}
             for _, r in top.iterrows()
         ]
 
-    # ---- FAISS semantic search (on the pre-filtered subset) ----
     allowed_categories = _detect_allowed_categories(user_query)
     candidates = _faiss_search(user_query, working_df, MAX_MATCHED_PRODUCTS)
 
@@ -361,7 +406,7 @@ def find_matching_products(user_query, df):
         if len(results) >= MAX_MATCHED_PRODUCTS:
             break
 
-    # ---- Post-filter: drop any out-of-range items that slipped through ----
+    # Price post-filter (defence in depth)
     if results and (min_price is not None or max_price is not None):
         before = len(results)
         kept = []
@@ -379,10 +424,8 @@ def find_matching_products(user_query, df):
         if len(results) != before:
             logger.info(f"✂️ Post-filter removed {before - len(results)} out-of-range product(s)")
 
-    # If the category filter was too strict and emptied the result,
-    # fall back to unfiltered FAISS results (still thresholded) so the
-    # user gets something rather than "nothing found".
-    if not results and allowed_categories is not None:
+    # Category fallback if empty (only when no price/count filter is active)
+    if not results and allowed_categories is not None and min_price is None and max_price is None and count_limit is None:
         logger.info("⚠️ Category filter emptied results; falling back to unfiltered FAISS")
         for similarity, row in candidates:
             if similarity < FAISS_SIMILARITY_THRESHOLD:
@@ -395,6 +438,13 @@ def find_matching_products(user_query, df):
             if len(results) >= MAX_MATCHED_PRODUCTS:
                 break
 
+    # ---- NEW: Apply count constraint (defence in depth — truncate after all other filters) ----
+    if count_limit is not None and results:
+        before = len(results)
+        results = results[:count_limit]
+        if len(results) != before:
+            logger.info(f"🔢 Count constraint truncated {before} → {len(results)} product(s)")
+
     logger.info(f"✅ FAISS matcher found {len(results)} products")
     return results
 
@@ -402,15 +452,6 @@ def find_matching_products(user_query, df):
 # ============ MAIN CHATBOT FUNCTION ============
 
 def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_id=None):
-    """
-    Main chatbot function - ONE LLM call total.
-
-    Flow:
-    1. FAISS semantic match (no LLM) → category-filtered candidates
-    2. Batch stock lookup
-    3. Enrich ONLY matched products
-    4. Single LLM generation for the natural response
-    """
     from services.ai_service import get_model, get_index, get_products_df
     
     model = get_model()
@@ -424,13 +465,10 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
     
     try:
         if llm_available:
-            # ====== STEP 1: FAISS semantic matching ======
             logger.info("🔍 Step 1: FAISS semantic matching...")
             matched_products = find_matching_products(user_query, df)
             
             if not matched_products:
-                # If a price constraint was applied and nothing matched,
-                # give a clearer error than the generic "couldn't find".
                 min_price, max_price = _parse_price_constraint(user_query)
                 if max_price is not None or min_price is not None:
                     if max_price is not None:
@@ -438,11 +476,22 @@ def get_chatbot_response(user_query, top_k=5, similarity_threshold=0.3, session_
                     return f"I couldn't find any products over Rs. {min_price:,.0f} in my store right now."
                 return "I couldn't find any products matching your query. Could you try different keywords?"
             
-            # ====== STEP 2: Enrich ONLY matched products ======
             logger.info(f"🎯 Step 2: Enriching {len(matched_products)} products...")
             products_text = format_matched_products_with_enrichment(matched_products, df)
             
-            # ====== STEP 3: Single LLM generation ======
+            # NEW: Dynamic rule based on whether a count constraint was applied
+            count_limit = _parse_count_constraint(user_query)
+            if count_limit is not None:
+                count_rule = (
+                    f"3. The user asked for a specific number of products (maximum {count_limit}). "
+                    f"List ONLY the products provided above — do not add or invent more. "
+                    f"If more than {count_limit} are listed above (should not happen), mention only the first {count_limit}."
+                )
+            else:
+                count_rule = (
+                    "3. List ALL products from the list — do not drop any, do not repeat any."
+                )
+            
             response_prompt = f"""You are ZamaAI, a friendly shopping assistant for Swat Products store.
 
 The user asked: "{user_query}"
@@ -453,12 +502,13 @@ Here are the matching products from our store (THIS IS THE COMPLETE LIST):
 CRITICAL RULES:
 1. ONLY mention products from the list above. Never invent products.
 2. Use the EXACT product name from the list.
-3. List ALL products from the list — do not drop any, do not repeat any.
-4. For each product, give: name, price, and stock status. The stock status MUST be the literal text "In Stock ✅" or "Out of Stock ❌" — never a bare emoji.
+{count_rule}
+4. For each product, copy the EXACT stock status from the context above. If the context says "In Stock ✅", write "In Stock ✅". If it says "Out of Stock ❌", write "Out of Stock ❌". NEVER change, invert, or guess stock status. Never write "Out of Stock" if the context shows "In Stock", and vice versa.
 5. Do NOT mention product IDs or use "Product X:" prefixes.
 6. Do NOT suggest products from a different category than what the user asked for.
 7. Keep the response SHORT: a one-line friendly intro, then a bullet-style list of the products (name — price — stock), then a one-line closing. Do NOT write long paragraphs describing each product.
 8. Use emojis sparingly.
+9. If the user asked for a specific number (e.g., "one", "single", "top 3"), honor that count exactly — do NOT list more products than requested.
 
 Response:"""
             
@@ -469,7 +519,6 @@ Response:"""
             )
             return response['response'].strip()
         
-        # ====== FALLBACK: no LLM → FAISS + templated text ======
         else:
             logger.info("LLM not available, using FAISS fallback")
             query_vector = model.encode([user_query]).astype("float32")
@@ -499,7 +548,9 @@ Response:"""
                             "similarity": round(similarity, 3)
                         })
             
-            results = sorted(results, key=lambda x: x['similarity'], reverse=True)[:top_k]
+            results = sorted(results, key=lambda x: x['similarity'], reverse=True)
+            count_limit = _parse_count_constraint(user_query)
+            results = results[:count_limit] if count_limit is not None else results[:top_k]
             
             if not results:
                 return "I couldn't find any products matching your query. Could you try different keywords?"
