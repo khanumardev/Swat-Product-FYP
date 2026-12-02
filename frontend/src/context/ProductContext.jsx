@@ -99,6 +99,7 @@ export const ProductProvider = ({ children }) => {
       category: productData?.category,
       image_url: productData?.image_url || productData?.image,
       purpose: productData?.purpose,
+      brand: productData?.brand,
       stock: productData?.stock,
       featured: productData?.featured ?? productData?.isFeatured ?? false,
     };

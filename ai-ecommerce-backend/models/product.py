@@ -12,6 +12,7 @@ class Product(db.Model):
     price = db.Column(db.Float, nullable=False)
     category = db.Column(db.String(120), nullable=False)
     purpose = db.Column(db.String(100), nullable=True)
+    brand = db.Column(db.String(120), nullable=True)
     image_url = db.Column(db.Text, nullable=True)
     stock = db.Column(db.Integer, default=0)
     featured = db.Column(db.Boolean, default=False)
@@ -40,6 +41,7 @@ class Product(db.Model):
             "price": self.price,
             "category": self.category,
             "purpose": self.purpose,
+            "brand": self.brand or "",
             "image_url": self.image_url,
             "stock": self.stock,
             "featured": self.featured,

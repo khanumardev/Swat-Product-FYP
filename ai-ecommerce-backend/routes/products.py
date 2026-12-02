@@ -81,6 +81,7 @@ def create_product(current_user_id):
     description = (data.get("description") or "").strip() or None
     image_url = (data.get("image_url") or "").strip() or None
     purpose = (data.get("purpose") or "").strip() or None
+    brand = (data.get("brand") or "").strip() or None
 
     if not name:
         return jsonify({"error": "Product name is required."}), 400
@@ -110,6 +111,7 @@ def create_product(current_user_id):
         price=price,
         image_url=image_url,
         purpose=purpose,
+        brand=brand,
         stock=stock,
         featured=featured,
     )
@@ -156,6 +158,9 @@ def update_product(product_id, current_user_id):
 
     if "purpose" in data:
         product.purpose = (data.get("purpose") or "").strip() or None
+
+    if "brand" in data:
+        product.brand = (data.get("brand") or "").strip() or None
 
     if "price" in data:
         try:
